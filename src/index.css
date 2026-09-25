@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #1E3A5F;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #2563EB;
+  --color-accent: #16A34A;
+  --color-background: #F8FAFC;
+  --color-foreground: #0F172A;
+  --color-card: #FFFFFF;
+  --color-muted: #E9EEF5;
+  --color-muted-foreground: #475569;
+  --color-border: #CBD5E1;
+  --color-destructive: #DC2626;
+  --color-ring: #1E3A5F;
+}
+
+html,
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+body {
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+#resume-page {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: white !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body * {
+    visibility: hidden;
+    /* Scroll containers (preview pane, app shell) must not clip the page in print. */
+    overflow: visible !important;
+  }
+  #resume-page,
+  #resume-page * {
+    visibility: visible;
+  }
+  #resume-size-wrap {
+    width: auto !important;
+    height: auto !important;
+  }
+  #resume-page {
+    width: 210mm;
+    min-height: auto;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  #resume-scale-wrap {
+    transform: none !important;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
