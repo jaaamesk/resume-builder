@@ -1,5 +1,8 @@
 const inputClass =
-  "w-full rounded-md border border-[var(--color-border)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ring)] bg-white transition duration-200";
+  "h-10 w-full rounded-md border border-[var(--color-border)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ring)] bg-white transition duration-200";
+
+const textareaClass =
+  "w-full rounded-md border border-[var(--color-border)] px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[var(--color-ring)] bg-white transition duration-200 resize-y";
 
 function Section({ title, children }) {
   return (
@@ -45,7 +48,7 @@ function IconButton({ label, onClick, icon, danger = false }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`inline-flex items-center justify-center w-8 h-8 rounded-md cursor-pointer transition duration-200 ${
+      className={`inline-flex items-center justify-center w-8 h-8 rounded-md cursor-pointer transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] ${
         danger ? "text-[var(--color-destructive)] hover:bg-red-50" : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)]"
       }`}
     >
@@ -59,7 +62,7 @@ function AddButton({ label, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-foreground)] bg-white cursor-pointer transition duration-200 hover:bg-[var(--color-muted)]"
+      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-foreground)] bg-white cursor-pointer transition duration-200 hover:bg-[var(--color-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)]"
     >
       <Icon path={ICONS.plus} className="w-4 h-4" />
       {label}
@@ -72,30 +75,37 @@ export default function Editor({ resume, setField, updateList, addToList, remove
     <div className="space-y-4 p-4">
       <Section title="Personal">
         <Field id="name" label="Full name">
-          <input id="name" className={inputClass} value={resume.name} onChange={(e) => setField("name", e.target.value)} />
+          <input id="name" className={inputClass} placeholder="Jane Doe" value={resume.name} onChange={(e) => setField("name", e.target.value)} />
         </Field>
         <Field id="job-title" label="Job title">
-          <input id="job-title" className={inputClass} value={resume.title} onChange={(e) => setField("title", e.target.value)} />
+          <input id="job-title" className={inputClass} placeholder="Senior Product Designer" value={resume.title} onChange={(e) => setField("title", e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field id="email" label="Email">
-            <input id="email" type="email" className={inputClass} value={resume.email} onChange={(e) => setField("email", e.target.value)} />
+            <input id="email" type="email" className={inputClass} placeholder="you@example.com" value={resume.email} onChange={(e) => setField("email", e.target.value)} />
           </Field>
           <Field id="phone" label="Phone">
-            <input id="phone" type="tel" className={inputClass} value={resume.phone} onChange={(e) => setField("phone", e.target.value)} />
+            <input id="phone" type="tel" className={inputClass} placeholder="(555) 000-0000" value={resume.phone} onChange={(e) => setField("phone", e.target.value)} />
           </Field>
           <Field id="location" label="Location">
-            <input id="location" className={inputClass} value={resume.location} onChange={(e) => setField("location", e.target.value)} />
+            <input id="location" className={inputClass} placeholder="City, State" value={resume.location} onChange={(e) => setField("location", e.target.value)} />
           </Field>
           <Field id="website" label="Website">
-            <input id="website" className={inputClass} value={resume.website} onChange={(e) => setField("website", e.target.value)} />
+            <input id="website" className={inputClass} placeholder="yoursite.com" value={resume.website} onChange={(e) => setField("website", e.target.value)} />
           </Field>
         </div>
       </Section>
 
       <Section title="Summary">
         <Field id="summary" label="Professional summary">
-          <textarea id="summary" rows={5} className={inputClass} value={resume.summary} onChange={(e) => setField("summary", e.target.value)} />
+          <textarea
+            id="summary"
+            rows={5}
+            className={textareaClass}
+            placeholder="Two or three sentences on what you do best."
+            value={resume.summary}
+            onChange={(e) => setField("summary", e.target.value)}
+          />
         </Field>
       </Section>
 
@@ -153,7 +163,7 @@ export default function Editor({ resume, setField, updateList, addToList, remove
               <textarea
                 id={`exp-bullets-${i}`}
                 rows={4}
-                className={inputClass}
+                className={textareaClass}
                 placeholder="One achievement per line"
                 value={job.bullets.join("\n")}
                 onChange={(e) => updateList("experience", i, "bullets", e.target.value.split("\n"))}

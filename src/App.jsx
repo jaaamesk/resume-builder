@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { sampleResume, emptyResume, loadState, saveState } from "./data.js";
 import Editor from "./Editor.jsx";
-import Preview, { TemplateThumbs } from "./Preview.jsx";
+import Preview, { TemplateThumbs, TEMPLATES } from "./Preview.jsx";
 
-const ACCENT_SWATCHES = ["#2563EB", "#059669", "#DC2626", "#7C3AED", "#1E3A5F", "#0F172A"];
+// Swatches chosen so white on-accent text clears WCAG AA (≥4.5:1);
+// #047857 replaces emerald-600, which fails at 3.77:1.
+const ACCENT_SWATCHES = ["#2563EB", "#047857", "#DC2626", "#7C3AED", "#1E3A5F", "#0F172A"];
 
 const initial = loadState();
 
@@ -33,15 +35,16 @@ function PrinterIcon() {
 
 export default function App() {
   const [resume, setResume] = useState(initial.resume);
-  const [templateId, setTemplateId] = useState(initial.templateId);
+  const [templateId, setTemplateId] = useState(TEMPLATES.some((t) => t.id === initial.templateId) ? initial.templateId : "classic");
   const [accent, setAccent] = useState(initial.accent);
   const [scale, setScale] = useState(initial.scale);
+  const [margin, setMargin] = useState(initial.margin);
   const [pages, setPages] = useState(1);
 
   useEffect(() => {
-    const t = setTimeout(() => saveState({ resume, templateId, accent, scale }), 400);
+    const t = setTimeout(() => saveState({ resume, templateId, accent, scale, margin }), 400);
     return () => clearTimeout(t);
-  }, [resume, templateId, accent, scale]);
+  }, [resume, templateId, accent, scale, margin]);
 
   useEffect(() => {
     history.replaceState(null, "", `#tpl=${templateId}&scale=${scale}`);
@@ -71,7 +74,7 @@ export default function App() {
   };
 
   const ghostBtn =
-    "inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium cursor-pointer transition duration-200 hover:bg-[var(--color-muted)]";
+    "inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium cursor-pointer transition duration-200 hover:bg-[var(--color-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)]";
 
   return (
     <div className="h-screen flex flex-col">
@@ -99,13 +102,13 @@ export default function App() {
       </header>
 
       <div className="shrink-0 bg-white border-b border-[var(--color-border)] flex items-center gap-3 print:hidden">
-        <TemplateThumbs data={resume} accent={accent} templateId={templateId} scale={scale} onSelect={setTemplateId} />
+        <TemplateThumbs data={resume} accent={accent} templateId={templateId} scale={scale} margin={margin} onSelect={setTemplateId} />
         <div className="shrink-0 flex items-center gap-3 pr-2 pl-3 border-l border-[var(--color-border)]">
           <label
             htmlFor="size-scale"
             className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted-foreground)] cursor-pointer"
           >
-            Size
+            Text size
           </label>
           <input
             id="size-scale"
@@ -115,13 +118,14 @@ export default function App() {
             step="5"
             value={scale}
             onChange={(e) => setScale(Number(e.target.value))}
-            title="Font and layout scale"
-            className="w-24 cursor-pointer accent-[var(--color-primary)]"
+            title="Scales resume text only (85–110%); margins and layout stay fixed"
+            className="w-28 cursor-pointer accent-[var(--color-primary)]"
           />
           <span className="text-xs tabular-nums text-[var(--color-muted-foreground)] w-9">{scale}%</span>
           <span
             role="status"
             aria-label={`Resume is about ${pages} printed page${pages > 1 ? "s" : ""}`}
+            title="Estimated printed pages at the current text size"
             className={`text-xs font-semibold px-2 py-1 rounded-md whitespace-nowrap ${
               pages === 1
                 ? "bg-green-50 text-green-700"
@@ -132,6 +136,25 @@ export default function App() {
           >
             {pages} page{pages > 1 ? "s" : ""}
           </span>
+        </div>
+        <div className="shrink-0 flex items-center gap-2 pr-2 pl-3 border-l border-[var(--color-border)]">
+          <label
+            htmlFor="page-margin"
+            className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted-foreground)] cursor-pointer"
+          >
+            Margins
+          </label>
+          <select
+            id="page-margin"
+            value={margin}
+            onChange={(e) => setMargin(Number(e.target.value))}
+            title="Paper margin for printable templates. Sidebar and full-bleed templates keep their designed insets, where the color band acts as the margin."
+            className="h-8 cursor-pointer rounded-md border border-[var(--color-border)] bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ring)]"
+          >
+            <option value={48}>0.5″ narrow</option>
+            <option value={72}>0.75″</option>
+            <option value={96}>1″ standard</option>
+          </select>
         </div>
         <div className="shrink-0 flex items-center gap-2 pr-4 pl-2 border-l border-[var(--color-border)]">
           <label
@@ -177,7 +200,7 @@ export default function App() {
             moveInList={moveInList}
           />
         </div>
-        <Preview data={resume} accent={accent} templateId={templateId} scale={scale} onPagesChange={setPages} />
+        <Preview data={resume} accent={accent} templateId={templateId} scale={scale} margin={margin} onPagesChange={setPages} />
       </main>
     </div>
   );

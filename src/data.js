@@ -109,6 +109,39 @@ function hashOverrides() {
   return out;
 }
 
+// Storage is user-editable; coerce any shape back to well-formed resume data
+// so a corrupted value can't crash the editor.
+export function normalizeResume(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const str = (v) => (typeof v === "string" ? v : "");
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  return {
+    name: str(r.name),
+    title: str(r.title),
+    email: str(r.email),
+    phone: str(r.phone),
+    location: str(r.location),
+    website: str(r.website),
+    summary: str(r.summary),
+    skills: arr(r.skills).map((s) => ({ label: str(s && s.label), items: str(s && s.items) })),
+    experience: arr(r.experience).map((j) => ({
+      title: str(j && j.title),
+      company: str(j && j.company),
+      start: str(j && j.start),
+      end: str(j && j.end),
+      bullets: arr(j && j.bullets).map(String),
+    })),
+    education: arr(r.education).map((e) => ({
+      school: str(e && e.school),
+      degree: str(e && e.degree),
+      field: str(e && e.field),
+      start: str(e && e.start),
+      end: str(e && e.end),
+      detail: str(e && e.detail),
+    })),
+  };
+}
+
 export function loadState() {
   const hash = hashOverrides();
   try {
@@ -117,17 +150,18 @@ export function loadState() {
       const s = JSON.parse(raw);
       if (s && s.resume) {
         return {
-          resume: { ...emptyResume, ...s.resume },
+          resume: normalizeResume(s.resume),
           templateId: hash.templateId || (typeof s.templateId === "string" ? s.templateId : "classic"),
           accent: typeof s.accent === "string" ? s.accent : "#2563EB",
           scale: hash.scale || (Number.isFinite(s.scale) && s.scale >= 85 && s.scale <= 110 ? s.scale : 100),
+          margin: [48, 72, 96].includes(s.margin) ? s.margin : 96,
         };
       }
     }
   } catch {
     // Corrupt storage: fall back to sample.
   }
-  return { resume: sampleResume, templateId: hash.templateId || "classic", accent: "#2563EB", scale: hash.scale || 100 };
+  return { resume: sampleResume, templateId: hash.templateId || "classic", accent: "#2563EB", scale: hash.scale || 100, margin: 96 };
 }
 
 export function saveState(state) {

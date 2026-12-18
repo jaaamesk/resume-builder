@@ -30,6 +30,44 @@ body {
   -webkit-print-color-adjust: exact;
 }
 
+/* Text-only density scaling. The Size slider sets --ts (0.85-1.1) inline on the
+   page and on template thumbnails. Overriding Tailwind's font-size theme vars
+   scales the type (their unitless line-heights follow along) while margins,
+   padding, and page geometry stay fixed. */
+#resume-page,
+.tpl-thumb {
+  --ts: 1;
+  --text-xs: calc(0.75rem * var(--ts));
+  --text-sm: calc(0.875rem * var(--ts));
+  --text-base: calc(1rem * var(--ts));
+  --text-lg: calc(1.125rem * var(--ts));
+  --text-xl: calc(1.25rem * var(--ts));
+  --text-2xl: calc(1.5rem * var(--ts));
+  --text-3xl: calc(1.875rem * var(--ts));
+  --text-4xl: calc(2.25rem * var(--ts));
+  --text-5xl: calc(3rem * var(--ts));
+}
+
+/* Page margin presets (--page-margin set inline from the Margins control).
+   -band-l: white column whose left neighbor is a full-bleed color band
+   (band supplies the gutter, paper edges get the margin).
+   -band-t: white body whose top neighbor is a full-bleed color band. */
+.tpl-pad {
+  padding: var(--page-margin, 96px);
+}
+.tpl-pad-band-l {
+  padding: var(--page-margin, 96px) var(--page-margin, 96px) var(--page-margin, 96px) 40px;
+}
+.tpl-pad-band-t {
+  padding: 40px var(--page-margin, 96px) var(--page-margin, 96px);
+}
+
+/* Arbitrary font sizes bypass theme vars, so scale them explicitly. */
+#resume-page .text-\[13px\],
+.tpl-thumb .text-\[13px\] {
+  font-size: calc(13px * var(--ts));
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
