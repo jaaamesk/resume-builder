@@ -1,7 +1,13 @@
 // All 10 resume template components. Each receives { data, accent } where
 // data is the resume object from data.js. Empty sections are omitted.
 
-const accentColor = { color: "var(--accent)" };
+import { legibleAccentText } from "./data.js";
+
+// Accent-colored TEXT on paper white resolves --accent-on-paper (shared
+// legibleAccentText rule in data.js, computed against paper white): the accent
+// as-is when it clears 4.5:1 on white, otherwise darkened toward ink in 5%
+// steps until it does. Fills, rules, and bands keep raw --accent.
+const accentColor = { color: "var(--accent-on-paper)" };
 
 function fmtDate(start, end) {
   const s = (start || "").trim();
@@ -28,6 +34,25 @@ function onAccentColor(hex) {
   return lum > 0.21 ? "#0f172a" : "#ffffff";
 }
 
+// Margin-system formula, shared with Preview's per-region guides: text that
+// sits inside a color band or dark ground is inset by
+// min(margin, floor(columnWidth * 0.3)) so a narrow band keeps a usable text
+// width; white content areas of the sheet take the full margin. Bands,
+// headers, and grounds themselves still bleed to the paper edge — only the
+// text insets follow the margin preset.
+export function bandTextInset(marginPx, columnWidthPx) {
+  return Math.min(marginPx, Math.floor(columnWidthPx * 0.3));
+}
+
+// Reading measure for the summary/intro paragraph (F24): a long career
+// summary must not stretch past ~110 characters per line across the full
+// sheet at narrow margins. ch tracks the actual face, so the cap lands in
+// the 80–90-character band for the 13–14px summary type at every text
+// scale, and it is pure CSS — the text stays real selectable system-stack
+// text (ATS-safe) and the cap is scoped to summary paragraphs, leaving
+// section bodies and the one-page density Compact relies on untouched.
+const summaryMeasure = "max-w-[80ch]";
+
 const hasName = (d) => !!(d.name && d.name.trim());
 const hasTitle = (d) => !!(d.title && d.title.trim());
 const hasSummary = (d) => !!(d.summary && d.summary.trim());
@@ -53,9 +78,9 @@ function ExperienceItem({ job }) {
   const bullets = cleanBullets(job.bullets);
   return (
     <div className="print:break-inside-avoid">
-      <div className="flex justify-between items-baseline font-bold gap-2">
+      <div className="flex flex-wrap justify-between items-baseline font-bold gap-2">
         <span className="text-slate-900">{job.title || ""}</span>
-        <span className="text-sm font-normal text-slate-500 whitespace-nowrap">{fmtDate(job.start, job.end)}</span>
+        <span className="text-sm font-normal text-slate-500 whitespace-nowrap ml-auto">{fmtDate(job.start, job.end)}</span>
       </div>
       {job.company && (
         <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>
@@ -74,9 +99,12 @@ function ExperienceItem({ job }) {
 function EducationItem({ edu }) {
   return (
     <div className="print:break-inside-avoid">
-      <div className="flex justify-between items-baseline font-bold gap-2">
+      {/* flex-wrap: in narrow columns (bleed templates at wide margins) the
+          nowrap date drops to its own line instead of overflowing the text
+          inset; wide columns fit on one line, unchanged. */}
+      <div className="flex flex-wrap justify-between items-baseline font-bold gap-2">
         <span className="text-slate-900">{edu.school || ""}</span>
-        <span className="text-sm font-normal text-slate-500 whitespace-nowrap">{fmtDate(edu.start, edu.end)}</span>
+        <span className="text-sm font-normal text-slate-500 whitespace-nowrap ml-auto">{fmtDate(edu.start, edu.end)}</span>
       </div>
       {(edu.degree || edu.field) && (
         <div className="mt-1 text-sm font-bold text-slate-600">
@@ -101,8 +129,13 @@ function CenteredHeader({ data, headerClass = "text-center mb-8 border-b-2 pb-6"
   const contacts = contactItems(data);
   return (
     <header className={headerClass} style={{ borderBottomColor: "var(--accent)" }}>
+      {/* One h1 per app (F21): the chrome lockup owns the level-1. The
+          résumé's name keeps its h1 tag — the printable page and its
+          exported outline are untouched — but wears aria-level 2 in the
+          screen-reader tree so the page outline is sane. Same treatment on
+          every template's name heading. */}
       {hasName(data) && (
-        <h1 className="text-4xl font-bold mb-2" style={accentColor}>
+        <h1 aria-level={2} className="text-4xl font-bold mb-2" style={accentColor}>
           {data.name}
         </h1>
       )}
@@ -124,12 +157,12 @@ function CenteredHeader({ data, headerClass = "text-center mb-8 border-b-2 pb-6"
 /* 1. Classic Serif */
 export function Classic({ data, accent }) {
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-serif" style={{ "--accent": accent }}>
+    <div className="tpl-root bg-white tpl-pad font-serif" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
       <CenteredHeader data={data} />
       {hasSummary(data) && (
         <section className="mb-6">
           <SectionTitle>Summary</SectionTitle>
-          <p className="text-sm leading-relaxed">{data.summary}</p>
+          <p className={`text-sm leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
@@ -171,10 +204,10 @@ export function Modern({ data, accent }) {
   const contacts = contactItems(data);
   const modHeader = "text-base font-bold uppercase mb-3 pb-1 border-b-2";
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-sans" style={{ "--accent": accent }}>
+    <div className="tpl-root bg-white tpl-pad font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
       <header className="text-center mb-8">
         {hasName(data) && (
-          <h1 className="text-4xl font-black tracking-tight mb-2 text-slate-900">{data.name}</h1>
+          <h1 aria-level={2} className="text-4xl font-black tracking-tight mb-2 text-slate-900">{data.name}</h1>
         )}
         {hasTitle(data) && (
           <div className="text-xl mb-4 font-semibold" style={accentColor}>
@@ -213,7 +246,7 @@ export function Modern({ data, accent }) {
               <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
                 Summary
               </SectionTitle>
-              <p className="text-sm leading-relaxed text-slate-700">{data.summary}</p>
+              <p className={`text-sm leading-relaxed text-slate-700 ${summaryMeasure}`}>{data.summary}</p>
             </section>
           )}
           {hasExperience(data) && (
@@ -247,12 +280,20 @@ export function Modern({ data, accent }) {
 }
 
 /* 3. Dark Sidebar */
-export function DarkSidebar({ data, accent }) {
+export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
   const contacts = contactItems(data);
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] flex font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent) }}>
-      <aside className="w-1/3 p-10" style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}>
-        {hasName(data) && <h1 className="text-3xl font-bold mb-2">{data.name}</h1>}
+    <div className="tpl-root bg-white flex font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent), "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+      <aside
+        className="margin-region w-1/3"
+        aria-label={asideLabel}
+        style={{
+          backgroundColor: "var(--accent)",
+          color: "var(--on-accent)",
+          padding: bandTextInset(margin, pageW / 3),
+        }}
+      >
+        {hasName(data) && <h1 aria-level={2} className="text-3xl font-bold mb-2">{data.name}</h1>}
         {hasTitle(data) && <div className="mb-8">{data.title}</div>}
         {contacts.length > 0 && (
           <div className="space-y-3 text-sm mb-8">
@@ -262,7 +303,7 @@ export function DarkSidebar({ data, accent }) {
           </div>
         )}
         {hasSummary(data) && (
-          <div className="text-sm mb-8 leading-relaxed">{data.summary}</div>
+          <div className={`text-sm mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
         )}
         {hasSkills(data) && (
           <section>
@@ -278,7 +319,7 @@ export function DarkSidebar({ data, accent }) {
           </section>
         )}
       </aside>
-      <div className="w-2/3 tpl-pad-band-l bg-white">
+      <div className="margin-region w-2/3 bg-white" style={{ padding: margin }}>
         {hasExperience(data) && (
           <section className="mb-6">
             <SectionTitle>Employment</SectionTitle>
@@ -309,9 +350,9 @@ export function Minimalist({ data, accent }) {
   const contacts = contactItems(data);
   const minHeader = "text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4";
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-sans" style={{ "--accent": accent }}>
+    <div className="tpl-root bg-white tpl-pad font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
       <header className="mb-10 pb-6 border-b border-slate-200">
-        {hasName(data) && <h1 className="text-4xl font-semibold mb-2 text-slate-900">{data.name}</h1>}
+        {hasName(data) && <h1 aria-level={2} className="text-4xl font-semibold mb-2 text-slate-900">{data.name}</h1>}
         {hasTitle(data) && <div className="text-xl text-slate-500 mb-4">{data.title}</div>}
         {contacts.length > 0 && (
           <div className="flex flex-wrap gap-4 text-sm text-slate-500">
@@ -323,7 +364,7 @@ export function Minimalist({ data, accent }) {
       </header>
       {hasSummary(data) && (
         <section className="mb-8 text-sm leading-relaxed text-slate-600">
-          <p>{data.summary}</p>
+          <p className={summaryMeasure}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
@@ -395,14 +436,14 @@ export function Minimalist({ data, accent }) {
 export function Executive({ data, accent }) {
   return (
     <div
-      className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-serif leading-[1.35]"
-      style={{ "--accent": accent }}
+      className="tpl-root bg-white tpl-pad font-serif leading-[1.35]"
+      style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-5" />
       {hasSummary(data) && (
         <section className="mb-4">
           <SectionTitle className="text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1">Summary</SectionTitle>
-          <p className="text-[13px] leading-relaxed">{data.summary}</p>
+          <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
@@ -443,12 +484,19 @@ export function Executive({ data, accent }) {
 }
 
 /* 6. Creative */
-export function Creative({ data, accent }) {
+export function Creative({ data, accent, margin = 96, pageW = 794 }) {
   const contacts = contactItems(data);
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent) }}>
-      <header className="p-12" style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}>
-        {hasName(data) && <h1 className="text-5xl font-black mb-3">{data.name}</h1>}
+    <div className="tpl-root bg-white font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent), "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+      <header
+        className="margin-region"
+        style={{
+          backgroundColor: "var(--accent)",
+          color: "var(--on-accent)",
+          padding: bandTextInset(margin, pageW),
+        }}
+      >
+        {hasName(data) && <h1 aria-level={2} className="text-5xl font-black mb-3">{data.name}</h1>}
         {hasTitle(data) && <div className="text-2xl font-light mb-6">{data.title}</div>}
         {contacts.length > 0 && (
           <div className="flex flex-wrap gap-6 text-sm">
@@ -458,10 +506,10 @@ export function Creative({ data, accent }) {
           </div>
         )}
       </header>
-      <div className="tpl-pad-band-t">
+      <div className="margin-region" style={{ padding: margin }}>
         {hasSummary(data) && (
           <section className="mb-8 text-sm italic text-slate-600 text-center leading-relaxed">
-            <p>{data.summary}</p>
+            <p className={`mx-auto ${summaryMeasure}`}>{data.summary}</p>
           </section>
         )}
         {hasSkills(data) && (
@@ -500,29 +548,41 @@ export function Creative({ data, accent }) {
 }
 
 /* 7. Tech / Dev */
-export function Tech({ data, accent }) {
+export function Tech({ data, accent, margin = 96, pageW = 794 }) {
+  // Full-bleed dark ground: the text column is the page width, so the cap
+  // never binds at the shipped presets and the inset is the margin itself.
+  const inset = bandTextInset(margin, pageW);
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-slate-900 text-slate-300 min-h-[1123px] font-mono" style={{ "--accent": accent }}>
-      <header className="p-12 border-b border-slate-800">
-        {hasName(data) && <h1 className="text-3xl font-bold text-white mb-2">{data.name}</h1>}
+    <div
+      className="tpl-root bg-slate-900 text-slate-300 font-mono"
+      style={{ "--accent": accent, "--accent-on-dark": "color-mix(in srgb, var(--accent) 42%, white)", "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
+    >
+      <header className="margin-region border-b border-slate-800" style={{ padding: inset }}>
+        {hasName(data) && <h1 aria-level={2} className="text-3xl font-bold text-white mb-2">{data.name}</h1>}
         {hasTitle(data) && (
-          <div className="text-lg mb-4" style={accentColor}>
+          /* Accent-colored text on the dark ground uses the lightened tint:
+             raw accent on slate-900 fails WCAG AA (navy is 1.55:1). */
+          <div className="text-lg mb-4" style={{ color: "var(--accent-on-dark)" }}>
             {data.title}
           </div>
         )}
+        {/* Contact values print plain (F9): the "$ echo"/"$ curl" prompt gag
+            was selectable text on the submittable PDF and polluted ATS
+            parsing. The monospace stack and stacked lines carry the
+            personality without the prompt tokens. */}
         {(data.email || data.phone || data.location || data.website) && (
           <div className="flex flex-col gap-1 text-sm text-slate-400">
-            {data.email && <div>$ echo {data.email}</div>}
-            {data.phone && <div>$ call {data.phone}</div>}
-            {data.location && <div>$ cd {data.location}</div>}
-            {data.website && <div>$ curl https://{data.website}</div>}
+            {data.email && <div>{data.email}</div>}
+            {data.phone && <div>{data.phone}</div>}
+            {data.location && <div>{data.location}</div>}
+            {data.website && <div>{data.website}</div>}
           </div>
         )}
       </header>
-      <div className="p-12">
+      <div className="margin-region" style={{ padding: inset }}>
         {hasSkills(data) && (
           <section>
-            <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-700 pb-1" style={accentColor}>
+            <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-700 pb-1" style={{ color: "var(--accent-on-dark)" }}>
               Skills
             </h2>
             <div className="space-y-1">
@@ -537,8 +597,8 @@ export function Tech({ data, accent }) {
         )}
         {hasExperience(data) && (
           <section>
-            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={accentColor}>
-              {"> "}Employment
+            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
+              Employment
             </h2>
             <div className="space-y-6 pl-4 border-l border-slate-700">
               {data.experience.map((job, i) => {
@@ -568,8 +628,8 @@ export function Tech({ data, accent }) {
         )}
         {hasEducation(data) && (
           <section>
-            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={accentColor}>
-              {"> "}Education
+            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
+              Education
             </h2>
             <div className="space-y-6 pl-4 border-l border-slate-700">
               {data.education.map((edu, i) => (
@@ -602,10 +662,10 @@ export function Tech({ data, accent }) {
 export function Academic({ data, accent }) {
   const contacts = contactItems(data);
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-serif text-black" style={{ "--accent": accent }}>
+    <div className="tpl-root bg-white tpl-pad font-serif text-black" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
       <header className="text-center mb-6 border-b border-black pb-4">
         {hasName(data) && (
-          <h1 className="text-2xl font-bold uppercase tracking-wide">{data.name}</h1>
+          <h1 aria-level={2} className="text-2xl font-bold uppercase tracking-wide">{data.name}</h1>
         )}
         {hasTitle(data) && <div className="text-sm mt-1">{data.title}</div>}
         {contacts.length > 0 && (
@@ -622,7 +682,7 @@ export function Academic({ data, accent }) {
       {hasSummary(data) && (
         <section className="mb-6">
           <h2 className="text-sm font-bold uppercase text-center mb-2">Summary</h2>
-          <p className="text-sm text-center leading-relaxed">{data.summary}</p>
+          <p className={`text-sm text-center leading-relaxed mx-auto ${summaryMeasure}`}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
@@ -693,14 +753,14 @@ export function Compact({ data, accent }) {
   const compTitle = "text-base font-bold uppercase mb-2 pb-1 border-b border-slate-200";
   return (
     <div
-      className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] tpl-pad font-serif text-[13px] leading-[1.35]"
-      style={{ "--accent": accent }}
+      className="tpl-root bg-white tpl-pad font-serif text-[13px] leading-[1.35]"
+      style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-4" />
       {hasSummary(data) && (
         <section className="mb-4">
           <SectionTitle className={compTitle}>Summary</SectionTitle>
-          <p className="text-[13px] leading-relaxed">{data.summary}</p>
+          <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
@@ -772,12 +832,16 @@ export function Compact({ data, accent }) {
 }
 
 /* 10. 50/50 Split */
-export function Split({ data, accent }) {
+export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
   const contacts = contactItems(data);
   return (
-    <div className="w-full max-w-[794px] mx-auto bg-white min-h-[1123px] flex font-sans" style={{ "--accent": accent }}>
-      <aside className="w-1/2 text-white p-12" style={{ backgroundColor: "#1e293b" }}>
-        {hasName(data) && <h1 className="text-4xl font-bold mb-2">{data.name}</h1>}
+    <div className="tpl-root bg-white flex font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+      <aside
+        className="margin-region w-1/2 text-white"
+        aria-label={asideLabel}
+        style={{ backgroundColor: "#1e293b", padding: bandTextInset(margin, pageW / 2) }}
+      >
+        {hasName(data) && <h1 aria-level={2} className="text-4xl font-bold mb-2">{data.name}</h1>}
         {hasTitle(data) && <div className="text-white/80 mb-8">{data.title}</div>}
         {contacts.length > 0 && (
           <div className="space-y-3 text-sm text-white/90 mb-8">
@@ -787,7 +851,7 @@ export function Split({ data, accent }) {
           </div>
         )}
         {hasSummary(data) && (
-          <div className="text-sm text-white/90 mb-8 leading-relaxed">{data.summary}</div>
+          <div className={`text-sm text-white/90 mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
         )}
         {hasSkills(data) && (
           <section>
@@ -803,7 +867,7 @@ export function Split({ data, accent }) {
           </section>
         )}
       </aside>
-      <div className="w-1/2 tpl-pad-band-l bg-white">
+      <div className="margin-region w-1/2 bg-white" style={{ padding: margin }}>
         {hasExperience(data) && (
           <section className="mb-6">
             <SectionTitle>Employment</SectionTitle>

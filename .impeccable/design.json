@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T22:03:52Z",
+  "title": "Design System: Resume Builder",
+  "seededFrom": "seed:31e2e061b9607fd3",
+  "extensions": {
+    "colorMeta": {
+      "desk": { "role": "background", "displayName": "Bond Desk", "canonical": "#f5f1e8", "tonalRamp": ["#0d0b07", "#27251f", "#45423b", "#646159", "#85827a", "#a8a59e", "#cbc9c3", "#f0eeea"] },
+      "card": { "role": "surface", "displayName": "Card Stock", "canonical": "#fffef9", "tonalRamp": ["#0c0b09", "#262522", "#43423e", "#62615d", "#83827e", "#a6a5a1", "#cac9c6", "#efeeec"] },
+      "ink": { "role": "shell", "displayName": "Press Ink", "canonical": "#191713", "tonalRamp": ["#0c0b09", "#272521", "#44423d", "#63615c", "#84827d", "#a7a5a0", "#cbc9c5", "#f0eeec"] },
+      "ink-soft": { "role": "secondary-text", "displayName": "Soft Ink", "canonical": "#57534e", "tonalRamp": ["#0d0b08", "#272521", "#45413d", "#65605b", "#86827c", "#a8a4a0", "#ccc8c5", "#f0eeeb"] },
+      "hairline": { "role": "structure", "displayName": "Hairline", "canonical": "#ddd5c2", "tonalRamp": ["#0e0b04", "#2a2518", "#484132", "#686150", "#898271", "#aba595", "#cec9bc", "#f2eee5"] },
+      "muted": { "role": "secondary-on-ink", "displayName": "Muted", "canonical": "#8a8171", "tonalRamp": ["#0f0a04", "#2a2419", "#494133", "#696051", "#8a8172", "#aca496", "#cfc8bd", "#f2eee6"] },
+      "spot": { "role": "primary", "displayName": "Spot Ink", "canonical": "#1e3a5f", "tonalRamp": ["#010b1e", "#0f2542", "#284367", "#45638b", "#6684ad", "#8ca7cc", "#b5cbea", "#e0f0ff"] },
+      "danger": { "role": "destructive", "displayName": "Danger", "canonical": "#dc2626", "tonalRamp": ["#320000", "#610000", "#910000", "#bd0000", "#e43a34", "#ff6f63", "#ffa295", "#ffd6cb"] },
+      "placeholder": { "role": "placeholder", "displayName": "Placeholder", "canonical": "#6f6b66", "tonalRamp": ["#0d0b08", "#272521", "#45413d", "#64605c", "#86827d", "#a8a4a0", "#ccc9c5", "#f0eeeb"] }
+    },
+    "typographyMeta": {
+      "chrome-body": { "displayName": "Chrome Body", "purpose": "Control text, menu rows, helper paragraphs (14px/20px)." },
+      "chrome-label": { "displayName": "Chrome Label", "purpose": "Tracked small-caps labels, chips, stamp, section headings (11px/600, 0.18em; micro variants 10px, 0.14-0.24em)." },
+      "chrome-fieldlabel": { "displayName": "Field Label", "purpose": "Softer untracked field labels above inputs (11px/500)." },
+      "chrome-title": { "displayName": "Chrome Title", "purpose": "Ink-bar lockup and editor header (13px/700, 0.22-0.24em)." },
+      "page-serif": { "displayName": "Page Serif", "purpose": "Serif templates on the printable page (Classic, Executive, Academic, Compact)." },
+      "page-sans": { "displayName": "Page Sans", "purpose": "Sans templates on the printable page (Modern, Dark Sidebar, Minimalist, Creative, Split)." },
+      "page-mono": { "displayName": "Page Mono", "purpose": "Monospace template (Tech / Dev)." }
+    },
+    "shadows": [
+      { "name": "shadow-chip", "value": "0 10px 26px -12px rgba(25, 23, 19, 0.35)", "purpose": "Docked chips and collapsed triggers - the smallest lift, a card resting on the desk." },
+      { "name": "shadow-panel", "value": "0 22px 50px -18px rgba(25, 23, 19, 0.4)", "purpose": "Editor panel and popovers - floating card stock." },
+      { "name": "shadow-page", "value": "0 30px 70px -24px rgba(25, 23, 19, 0.45), 0 2px 10px rgba(25, 23, 19, 0.14)", "purpose": "The page - the heaviest lift in the world, because the card is the hero." }
+    ],
+    "motion": [
+      { "name": "settle", "value": "200ms ease", "purpose": "All color/transform transitions (chips, buttons, triggers, desk padding) share one 200ms ease settle." },
+      { "name": "popover-in", "value": "@keyframes popover-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } } at 200ms ease-out", "purpose": "Popovers (template deck, switcher menu) fade and drop in on mount." },
+      { "name": "panel-exit", "value": "opacity/transform 200ms ease; visibility 0s linear 200ms; translateX(24px) at >=1024px, translateY(100%) below", "purpose": "Editor panel slides/fades out when collapsed, deferring visibility so it leaves last." },
+      { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }", "purpose": "Removes all motion for reduced-motion users; nothing essential is animated." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Save Stamp",
+      "kind": "custom",
+      "refersTo": "stamp",
+      "description": "State-stamp in the ink bar; reads SAVED or Saving... from a live region and never claims a save that hasn't happened.",
+      "html": "<div class=\"ds-stamp\" role=\"status\" aria-live=\"polite\">Saved</div>",
+      "css": ".ds-stamp { flex-shrink: 0; min-width: 86px; text-align: center; border: 1.5px solid rgba(245, 241, 232, 0.5); border-radius: 4px; padding: 6px 12px; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.22em; color: #f5f1e8; background: transparent; }"
+    },
+    {
+      "name": "Primary Button (Download PDF)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one solid button in the world: desk face, ink text, 44px, printer glyph.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\" aria-label=\"Download PDF\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.767-2.014 1.836-2.175a48.054 48.054 0 011.914-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5z\"/></svg><span>Download PDF</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border: none; border-radius: 6px; background: #f5f1e8; color: #191713; padding: 0 16px; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background 200ms; } .ds-btn-primary .ds-icon { width: 16px; height: 16px; } .ds-btn-primary:hover, .ds-btn-primary:active { background: #ffffff; } .ds-btn-primary:focus-visible { outline: 2px solid #f5f1e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost-on-Ink Button (Switcher Trigger)",
+      "kind": "button",
+      "refersTo": "button-ghost-ink",
+      "description": "44px ghost control on the ink bar: desk wash face, spot dot with desk halo, name, chevron.",
+      "html": "<button type=\"button\" class=\"ds-btn-ghost-ink\" aria-expanded=\"false\" aria-controls=\"ds-switcher\"><span class=\"ds-dot\" aria-hidden=\"true\"></span><span>Alex Mitchell</span><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19.5 8.25l-7.5 7.5-7.5-7.5\"/></svg></button>",
+      "css": ".ds-btn-ghost-ink { display: inline-flex; align-items: center; gap: 8px; height: 44px; border: 1px solid rgba(245, 241, 232, 0.25); border-radius: 6px; background: rgba(245, 241, 232, 0.08); color: #f5f1e8; padding: 0 12px; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 200ms; } .ds-btn-ghost-ink .ds-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--spot, #1e3a5f); box-shadow: 0 0 0 2px rgba(245, 241, 232, 0.35); } .ds-btn-ghost-ink .ds-icon { width: 16px; height: 16px; } .ds-btn-ghost-ink:hover, .ds-btn-ghost-ink:active { background: rgba(245, 241, 232, 0.14); } .ds-btn-ghost-ink:focus-visible { outline: 2px solid #f5f1e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Docked Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Small-caps docked tag (margin grid, page count); the active word inside goes spot-bold.",
+      "html": "<button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">Margin grid · <strong class=\"ds-chip-state\">Off</strong></button>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; border: 1px solid #ddd5c2; border-radius: 6px; background: #fffef9; color: #57534e; padding: 0 14px; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; cursor: pointer; box-shadow: 0 10px 26px -12px rgba(25, 23, 19, 0.35); transition: color 200ms; } .ds-chip-state { font-weight: 700; } .ds-chip:hover, .ds-chip:active { color: #191713; } .ds-chip:focus-visible { outline: 2px solid var(--spot, #1e3a5f); outline-offset: 2px; } .ds-chip[aria-pressed=\"true\"] .ds-chip-state { color: var(--spot, #1e3a5f); }"
+    },
+    {
+      "name": "Editor Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "White 40px input on card stock with hairline border and spot focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Jane Doe\" value=\"Alex Mitchell\" />",
+      "css": ".ds-input { height: 40px; width: 100%; border: 1px solid #ddd5c2; border-radius: 6px; background: #ffffff; color: #191713; padding: 0 12px; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 14px; line-height: 1.43; } .ds-input::placeholder { color: #6f6b66; } .ds-input:focus-visible { outline: none; box-shadow: 0 0 0 1px #fffef9, 0 0 0 3px var(--spot, #1e3a5f); }"
+    },
+    {
+      "name": "Field Label",
+      "kind": "custom",
+      "refersTo": "field-label",
+      "description": "Softer untracked 11px label above every input.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-name\">Full name</label>",
+      "css": ".ds-field-label { display: block; font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 500; color: #57534e; margin-bottom: 4px; }"
+    },
+    {
+      "name": "Card-Stock Popover",
+      "kind": "card",
+      "refersTo": "popover",
+      "description": "Floating card-stock surface (template deck, switcher menu) with popover-in mount.",
+      "html": "<div class=\"ds-popover\" role=\"dialog\" aria-label=\"Template deck\"><div class=\"ds-popover-head\"><span class=\"ds-popover-title\">Templates</span><button type=\"button\" class=\"ds-popover-close\" aria-label=\"Close template deck\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 18L18 6M6 6l12 12\"/></svg></button></div></div>",
+      "css": ".ds-popover { width: 316px; max-width: calc(100vw - 2rem); background: #fffef9; border: 1px solid #ddd5c2; border-radius: 8px; padding: 16px; box-shadow: 0 22px 50px -18px rgba(25, 23, 19, 0.4); animation: ds-popover-in 200ms ease-out; } @keyframes ds-popover-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { .ds-popover { animation: none; } } .ds-popover-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .ds-popover-title { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.18em; color: #57534e; } .ds-popover-close { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: transparent; color: #57534e; cursor: pointer; transition: background 200ms, color 200ms; } .ds-popover-close .ds-icon { width: 16px; height: 16px; } .ds-popover-close:hover, .ds-popover-close:active { background: #f5f1e8; color: #191713; } .ds-popover-close:focus-visible { outline: 2px solid var(--spot, #1e3a5f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Template Specimen",
+      "kind": "custom",
+      "refersTo": "specimen",
+      "description": "Signature component: live template at 132px wide; selected wears a 2px spot ring, hover rises to ink-soft.",
+      "html": "<button type=\"button\" class=\"ds-specimen\" aria-pressed=\"true\" aria-label=\"Use Classic Serif template\"></button>",
+      "css": ".ds-specimen { display: block; width: 132px; height: 187px; overflow: hidden; border: none; border-radius: 6px; background: #ffffff; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px #ddd5c2; transition: box-shadow 200ms; } .ds-specimen:hover { box-shadow: 0 0 0 2px #57534e; } .ds-specimen:focus-visible { outline: 2px solid var(--spot, #1e3a5f); outline-offset: 2px; } .ds-specimen:active, .ds-specimen[aria-pressed=\"true\"] { box-shadow: 0 0 0 2px var(--spot, #1e3a5f); }"
+    },
+    {
+      "name": "Accent Swatch",
+      "kind": "chip",
+      "refersTo": "swatch",
+      "description": "32px round accent well with a 20px color dot; rings ink when set.",
+      "html": "<button type=\"button\" class=\"ds-swatch\" aria-pressed=\"true\" aria-label=\"Set accent color #1E3A5F\"><span class=\"ds-swatch-dot\" style=\"background: #1e3a5f\"></span></button>",
+      "css": ".ds-swatch { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 9999px; background: transparent; cursor: pointer; transition: background 200ms; } .ds-swatch-dot { width: 20px; height: 20px; border-radius: 9999px; border: 1px solid rgba(0, 0, 0, 0.1); } .ds-swatch:hover { background: #f5f1e8; } .ds-swatch:focus-visible { outline: 2px solid #191713; outline-offset: 2px; } .ds-swatch[aria-pressed=\"true\"] { box-shadow: 0 0 0 2px #fffef9, 0 0 0 4px #191713; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Identity Card",
+    "overview": [
+      "The app behaves like fine stationery: the resume is a single card laid on a bond-stock desk, and everything that is not the page recedes into an ink shell. The desk ground is warm paper, floating surfaces are card stock, structure is drawn with hairline rules instead of panels or gradients, and one committed spot color — the user's accent, navy by default — inks the lockup dot, active states, focus rings, the margin grid, and text selection. Chrome type is Archivo set in tracked small caps for labels and titles; the page itself is the one object that leaves the chrome world, typeset in ATS-safe system stacks so the printed PDF stays real selectable text.",
+      "This world replaced a previous, unrecorded visual system — a white SaaS toolbar wrapped around a cramped preview — that left no DESIGN.md or sidecar behind. This document is therefore the system's first and only record, written from the shipped build: every token and rule here was extracted from the built stylesheet, the components, or live computed styles, and where plan and build diverge the build wins.",
+      "The page is the hero and the chrome recedes: the ink bar carries only identity, switching, save state, and export; editing, templates, and controls live as floating card-stock surfaces or collapsed chips docked where they can never cover the page. Motion is a single 200ms settle — popovers drop in, the panel slides — and prefers-reduced-motion removes all of it."
+    ],
+    "keyCharacteristics": [
+      "Warm desk ground with a single bright card-stock page; an ink shell bar above.",
+      "One spot color (the user accent) owns lockup, active states, focus, grid, and selection.",
+      "Hairline 1px rules as the only structural device; soft deboss shadows for lift.",
+      "Tracked small-caps Archivo labels (10–13px, 0.14–0.24em tracking) as the chrome voice.",
+      "ATS-safe system-font page; no webfonts on paper; print forces pure white.",
+      "Templates shown as live specimens, not thumbnails; state stamps itself (SAVED)."
+    ],
+    "rules": [
+      { "name": "The Spot Ink Rule", "body": "One accent, one job: every element that means \"chosen, active, here\" wears the spot color, and no second accent may sit beside it.", "section": "colors" },
+      { "name": "The Desk-and-Card Rule", "body": "The chrome is ink shell over warm desk; card stock appears only on the page and on floating surfaces that hover above the desk. Light text on ink is the desk color reversed — never a second white.", "section": "colors" },
+      { "name": "The Two-World Type Rule", "body": "Chrome type never prints and page type never loads a webfont: Archivo belongs to the shell only, and the page speaks only system stacks so export stays ATS-safe.", "section": "typography" },
+      { "name": "The Deboss Rule", "body": "Lift is a soft, ink-tinted, negative-spread shadow, never a hard offset block, and a surface's shadow weight ranks it in the world: chip < panel < page.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do label every input with a visible <label htmlFor> and give every icon-only control an aria-label.",
+      "Do keep focus visible: 2px spot rings or outlines with offset on every control, and a tabIndex on the scroll region so it is keyboard-reachable.",
+      "Do hold contrast at ≥4.5:1 — ink-soft on card (7.5:1), muted on ink (4.7:1), placeholder on white, white on every accent swatch.",
+      "Do reserve the spot color for chosen/active/here states, one accent only.",
+      "Do let state stamp itself and speak through live regions (SAVED, page count).",
+      "Do restyle, never restructure: change tokens, padding, or --ts; do not rebuild layout to change state.",
+      "Do respect prefers-reduced-motion and keep hit areas ≥44px where practical (bar buttons; chips accept 40px).",
+      "Do render templates as live specimens so the picker shows the truth."
+    ],
+    "donts": [
+      "Don't load webfonts on the printable page or rasterize the export; the page speaks system stacks only.",
+      "Don't introduce a second accent, a gradient, or a hard offset shadow in the chrome.",
+      "Don't put card stock in the ink bar or ink in the desk except as the defined reversal.",
+      "Don't float controls over the page; dock chips, collapse the deck, and reserve desk width for the panel.",
+      "Don't let the stamp claim a save before localStorage holds it.",
+      "Don't let the margin grid or any chrome print.",
+      "Don't fork the data model per template; every template renders one resume and omits empty sections."
+    ]
+  }
+}

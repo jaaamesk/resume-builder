@@ -1,28 +1,63 @@
 @import "tailwindcss";
 
+/* Dedicated editor breakpoint: the floating panel, its 392px desk
+   reservation, and the sheet/floating swap all move at 1152px. Tailwind's
+   global lg (1024px) is left alone — guidance type and other UI legitimately
+   use it. Generates the `editor:` / `max-editor:` variants. */
+@theme {
+  --breakpoint-editor: 1152px;
+}
+
+/* Palette tokens; --spot is overridden inline by App with the user's accent. */
 :root {
-  --color-primary: #1E3A5F;
-  --color-on-primary: #FFFFFF;
-  --color-secondary: #2563EB;
-  --color-accent: #16A34A;
-  --color-background: #F8FAFC;
-  --color-foreground: #0F172A;
-  --color-card: #FFFFFF;
-  --color-muted: #E9EEF5;
-  --color-muted-foreground: #475569;
-  --color-border: #CBD5E1;
-  --color-destructive: #DC2626;
-  --color-ring: #1E3A5F;
+  --desk: #f5f1e8;
+  --card: #fffef9;
+  --ink: #191713;
+  --ink-soft: #57534e; /* AA-safe secondary text on card stock (7.5:1) */
+  --hairline: #ddd5c2;
+  --muted: #8a8171; /* secondary text on ink only (4.7:1 on --ink) */
+  --spot: #1e3a5f;
+  --danger: #dc2626;
+  --shadow-chip: 0 10px 26px -12px rgba(25, 23, 19, 0.35);
+  --shadow-panel: 0 22px 50px -18px rgba(25, 23, 19, 0.4);
+  --shadow-page: 0 30px 70px -24px rgba(25, 23, 19, 0.45), 0 2px 10px rgba(25, 23, 19, 0.14);
 }
 
 html,
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background: var(--desk);
+  color: var(--ink);
 }
 
 body {
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Archivo", ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--spot);
+  color: var(--card);
+}
+
+/* Template page roots fill the paper frame instead of hardcoding A4:
+   Preview sets the frame width per paper and --page-h per paper. */
+.tpl-root {
+  width: 100%;
+  min-height: var(--page-h, 1123px);
+}
+
+/* The page reads as card stock on screen; print forces pure white. */
+.desk-page {
+  background-color: var(--card);
+  box-shadow: var(--shadow-page);
+}
+
+/* White template areas follow the paper tint on screen, pure white in print.
+   #resume-page is the pagination sheet stack itself, on screen and in print;
+   .page-sheet and .tpl-thumb cover the on-screen cards and deck specimens. */
+#resume-page .bg-white,
+.tpl-thumb .bg-white,
+.page-sheet .bg-white {
+  background-color: var(--paper-bg, #fff);
 }
 
 #resume-page {
@@ -30,12 +65,13 @@ body {
   -webkit-print-color-adjust: exact;
 }
 
-/* Text-only density scaling. The Size slider sets --ts (0.85-1.1) inline on the
-   page and on template thumbnails. Overriding Tailwind's font-size theme vars
+/* Text-only density scaling. The size slider sets --ts (0.85-1.1) inline on the
+   page and on template specimens. Overriding Tailwind's font-size theme vars
    scales the type (their unitless line-heights follow along) while margins,
    padding, and page geometry stay fixed. */
 #resume-page,
-.tpl-thumb {
+.tpl-thumb,
+.page-sheet {
   --ts: 1;
   --text-xs: calc(0.75rem * var(--ts));
   --text-sm: calc(0.875rem * var(--ts));
@@ -49,34 +85,137 @@ body {
 }
 
 /* Page margin presets (--page-margin set inline from the Margins control).
-   -band-l: white column whose left neighbor is a full-bleed color band
-   (band supplies the gutter, paper edges get the margin).
-   -band-t: white body whose top neighbor is a full-bleed color band. */
+   Padding-based templates band every sheet with this inset as sheet padding;
+   bleed templates band their sheets too (the color field paints the full
+   sheet height and the content window sits inside the bands) while their text
+   insets follow the same preset, capped per column by bandTextInset in
+   templates.jsx. */
 .tpl-pad {
   padding: var(--page-margin, 96px);
 }
-.tpl-pad-band-l {
-  padding: var(--page-margin, 96px) var(--page-margin, 96px) var(--page-margin, 96px) 40px;
-}
-.tpl-pad-band-t {
-  padding: 40px var(--page-margin, 96px) var(--page-margin, 96px);
+/* In the paginated preview the paper margin is a per-sheet band (sheet
+   padding), so printable template roots drop their document-level padding
+   there; deck specimens (.tpl-thumb) stay single-flow and keep it. */
+.paginated .tpl-pad {
+  padding: 0;
 }
 
 /* Arbitrary font sizes bypass theme vars, so scale them explicitly. */
 #resume-page .text-\[13px\],
-.tpl-thumb .text-\[13px\] {
+.tpl-thumb .text-\[13px\],
+.page-sheet .text-\[13px\] {
   font-size: calc(13px * var(--ts));
+}
+
+/* Print-margin guides overlaid on the page. The white drop-shadow keeps the
+   dashes legible over dark templates and full-bleed color bands. */
+.margin-grid-rect {
+  border: 1px dashed var(--spot);
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
+}
+.margin-grid-line-v {
+  border-left: 1px dashed var(--spot);
+  opacity: 0.5;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
+}
+.margin-grid-line-h {
+  border-top: 1px dashed var(--spot);
+  opacity: 0.5;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
+}
+
+/* Editor panel: slides/fades out when collapsed, then hides. Below 1152px it
+   is a full-width sheet and drops away vertically instead. */
+.editor-panel {
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease,
+    visibility 0s linear 0s;
+}
+.editor-panel[data-closed="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease,
+    visibility 0s linear 200ms;
+}
+@media (min-width: 1152px) {
+  .editor-panel[data-closed="true"] {
+    transform: translateX(24px);
+  }
+}
+@media (max-width: 1151.98px) {
+  .editor-panel[data-closed="true"] {
+    transform: translateY(100%);
+  }
+}
+
+/* While the floating panel is open at ≥1152px, reserve room for it so the
+   page stays centered in the visible desk. */
+.desk-content {
+  transition: padding-right 200ms ease;
+}
+@media (min-width: 1152px) {
+  [data-editor-open="true"] .desk-content {
+    padding-right: 392px;
+  }
+}
+/* While the mobile bottom sheet is open, keep room below the desk content so
+   the whole page can scroll into the visible band above the sheet. Screen
+   only: the print flow must never inherit this padding. */
+@media screen and (max-width: 1151.98px) {
+  [data-editor-open="true"] .desk-content {
+    padding-bottom: calc(60vh + 1rem);
+  }
+}
+
+/* Desk scrollbars: hairline thumb on a desk-toned track. */
+.desk-scroll {
+  scrollbar-color: var(--hairline) var(--desk);
+}
+
+/* Popovers share the editor panel's 200ms settle: fade and drop in on mount. */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.popover-in {
+  animation: popover-in 200ms ease-out;
+}
+
+/* Undo-window countdown (F17): the offer drains over its whole life so the
+   safety net shows how long it stays live. The 8s must match UNDO_WINDOW_MS
+   in App.jsx. The reduced-motion rule below strips the animation, leaving
+   the offer fully visible and static until it expires. */
+@keyframes undo-drain {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+.undo-drain {
+  animation: undo-drain 8s linear forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
 
 @media print {
   @page {
-    size: A4;
+    size: A4; /* fallback; App injects the @page size for the selected paper */
     margin: 0;
   }
   html,
@@ -87,25 +226,54 @@ body {
   }
   body * {
     visibility: hidden;
-    /* Scroll containers (preview pane, app shell) must not clip the page in print. */
+    /* Scroll containers (desk, app shell) must not clip the page in print. */
     overflow: visible !important;
   }
   #resume-page,
   #resume-page * {
     visibility: visible;
   }
-  #resume-size-wrap {
+  #resume-page .bg-white {
+    background-color: #fff !important;
+  }
+  .margin-grid {
+    display: none !important;
+  }
+  #resume-size-wrap,
+  #resume-scale-wrap {
     width: auto !important;
     height: auto !important;
+    transform: none !important;
+    position: static !important;
   }
+  /* Out of the desk layout so no chrome padding or panel offset can move it;
+     no ancestor is positioned in print, so 0/0 is the page box. */
   #resume-page {
-    width: 210mm;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    width: var(--print-page-width, 210mm);
     min-height: auto;
+    background: #fff;
     box-shadow: none !important;
     transform: none !important;
   }
-  #resume-scale-wrap {
-    transform: none !important;
+  /* Scroll containers are forced open above; sheet windows must stay windowed
+     so each printed sheet shows only its own slice of the flow. */
+  #resume-page .page-clip {
+    overflow: hidden !important;
+  }
+  /* One sheet per printed page, regardless of sub-pixel page-box rounding.
+     Scoped to the sheet stack, which every template prints — bleed templates
+     print the same field-sheet stack they show on screen. */
+  .resume-sheets > div + div {
+    break-before: page;
+  }
+  /* Sheet bands are paper: pure white in print, card stock on screen. */
+  #resume-page .page-sheet {
+    background: #fff;
+    box-shadow: none;
   }
   * {
     print-color-adjust: exact;
