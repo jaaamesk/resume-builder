@@ -10,6 +10,8 @@ dist/
 # but a downloaded backup or PDF saved into this folder must stay local.
 resume-builder-backup-*.json
 resume-builder-damaged-data.json
+# The server/MCP file-backed store (data/resumes.json) — user data, local only.
+data/
 *.pdf
 
 # OS / editor noise

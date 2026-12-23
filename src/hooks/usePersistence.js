@@ -10,6 +10,20 @@ import { downloadBlob } from "../chrome.jsx";
 // fresher store. The first "Saved" is earned by a demonstrated write (F4):
 // the load-time probe (module level, in App) already wrote the store as
 // loaded, and `writableAtLoad` seeds the initial stamp from it.
+// The server-owned file store (data/resumes.json, served at /api/resumes).
+// Static hosting has no such endpoint, so every call here degrades to a
+// no-op and localStorage stays the only copy — the file layer is purely
+// additive. parseStorePayload coerces whatever comes back, same as storage.
+const fetchServerStore = async () => {
+  try {
+    const r = await fetch("/api/resumes", { cache: "no-store" });
+    if (!r.ok) return null;
+    return parseStorePayload(await r.text());
+  } catch {
+    return null;
+  }
+};
+
 export function usePersistence(store, setStore, { initial, corruptArchive, writableAtLoad, probeSavedAt }) {
   const [saveStatus, setSaveStatus] = useState(() =>
     corruptArchive ? "corrupt" : writableAtLoad ? "saved" : "unsaved"
@@ -42,11 +56,46 @@ export function usePersistence(store, setStore, { initial, corruptArchive, writa
       lastWriteAt.current = savedAt;
       savedStoreRef.current = target;
       setSaveStatus("saved");
+      // Mirror to the file store so agents editing via MCP see the same
+      // bytes. Fire-and-forget: localStorage already landed, and a missing
+      // server (static hosting) must never block the save stamp.
+      fetch("/api/resumes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...target, savedAt }),
+      }).catch(() => {});
     } else {
       setSaveStatus("unsaved");
     }
     return ok;
   };
+
+  // Adopt a fresher server-side store (written by an agent via MCP, or by
+  // another tab through the API) — only when this tab has no unsaved local
+  // edits, mirroring the storage-event rule above.
+  const adoptServerStore = (foreign) => {
+    const foreignAt = foreign && foreign.savedAt;
+    if (!foreign || foreignAt === null) return;
+    if (lastWriteAt.current !== null && foreignAt <= lastWriteAt.current) return;
+    if (storeRef.current !== savedStoreRef.current) {
+      setSaveStatus("conflict");
+      return;
+    }
+    setStore(foreign.store);
+    savedStoreRef.current = foreign.store;
+    lastWriteAt.current = foreignAt;
+  };
+
+  // Pull the file store once at mount and again whenever the tab regains
+  // focus, so agent edits land without a manual reload.
+  useEffect(() => {
+    fetchServerStore().then(adoptServerStore);
+    const onFocus = () => fetchServerStore().then(adoptServerStore);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+    // adoptServerStore reads only refs, so this runs once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Debounced autosave with a visible save state; the stamp never claims a
   // save that hasn't happened yet, and a failed write stamps Not saved with

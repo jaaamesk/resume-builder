@@ -12,7 +12,7 @@
 
 import { createServer } from "node:http";
 import { execFile, spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -135,6 +135,49 @@ function handler(req, res) {
     try { v = statSync(join(dist, "index.html")).mtimeMs; } catch {}
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ v }));
+    return;
+  }
+  // File-backed store shared with the MCP server: the browser syncs its
+  // localStorage working copy here, and agents edit the same file. Binds
+  // only on 127.0.0.1 (see listen), so this stays a local-only surface.
+  if (url.pathname === "/api/resumes") {
+    const storeFile = join(root, "data", "resumes.json");
+    if (req.method === "GET") {
+      if (!existsSync(storeFile)) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(readFileSync(storeFile));
+      return;
+    }
+    if (req.method === "PUT") {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        let parsed;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          res.writeHead(400).end("invalid JSON");
+          return;
+        }
+        if (!parsed || !Array.isArray(parsed.resumes) || parsed.resumes.length === 0 || typeof parsed.activeId !== "string") {
+          res.writeHead(422).end("expected { resumes: [...], activeId }");
+          return;
+        }
+        try {
+          mkdirSync(join(root, "data"), { recursive: true });
+          // Atomic: a crash mid-write never leaves a torn store behind.
+          writeFileSync(`${storeFile}.tmp`, JSON.stringify(parsed));
+          renameSync(`${storeFile}.tmp`, storeFile);
+        } catch {
+          res.writeHead(500).end("write failed");
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      });
+      return;
+    }
+    res.writeHead(405).end();
     return;
   }
   if (url.pathname === "/__bye") {
