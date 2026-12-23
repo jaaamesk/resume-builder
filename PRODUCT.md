@@ -22,8 +22,8 @@ Local-first (resume data never leaves the browser — no accounts, no uploads) p
 
 - Desktop-first tool: live paginated page preview on a scrolling desk; a 356px editor panel floats right at ≥1024px and becomes a bottom-anchored full-width sheet at ~60vh with a grab bar (collapsed by default) below 1024px, leaving the page visible and scrollable above it.
 - Workflow: fill in the editor → watch the live preview → choose template, accent, text size, and margins → browser print dialog → save as PDF → submit through an ATS portal.
-- Persistence is localStorage only (key `resume-builder:v2` — the v1 key is migrated on first load — debounced ~400ms autosave). Clearing browser data loses the resume; the editor states this trade plainly and Download backup writes every resume as one plain-JSON file to the user's own disk (no import UI, no sync).
-- Run locally with `npm run dev` (Vite, :5173); production build via `npm run build`.
+- Persistence is localStorage only (key `resume-builder:v2` — the v1 key is migrated on first load — debounced ~400ms autosave). Clearing browser data loses the resume; the editor states this trade plainly and Download backup writes every resume as one plain-JSON file to the user's own disk (Restore backup imports it; no sync).
+- Run locally with `npm start` (one command, auto build + serve, stops when the tab closes); `npm run dev` for hot-reload development, `npm run build` for a production build.
 
 ## Capabilities and Constraints
 
@@ -45,9 +45,7 @@ Added in the Identity Card redesign round (shipped):
 - **Paginated preview** — one sheet card per printed page with item-aware breaks matching print; per-template margin system with per-template defaults (0.5″ for dark/tech/split, 0.75″ otherwise).
 - **Identity Card world** — collapsible template deck, floating collapsible editor, ink shell, spot-ink system (recorded in DESIGN.md).
 
-Still deferred:
-
-- **Desktop wrapper** — eventually a one-click launchable application; the web app remains the design surface (local-first, no backend, already well-suited to a shell).
+Launch: one command (`npm start` / double-click `start.*`) serves the built app locally and shuts down when the tab closes; the same build deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
 Constraints:
 
@@ -56,7 +54,7 @@ Constraints:
 - No webfonts inside the printable page — templates use ATS-safe system font stacks. Archivo (Google Fonts) is app-chrome only.
 - Dates are free-text (e.g. `01/2023`, `Present`), rendered with en-dash ranges.
 - Icons are inline SVG only; no emoji.
-- Open decisions: public deployment/hosting target is undecided (repo has no remote; currently local-only).
+- Hosting: GitHub Pages (static build, no backend).
 
 ## Brand Commitments
 
@@ -66,10 +64,9 @@ Constraints:
 
 ## Evidence on Hand
 
-- `PLAN.md` — the full build spec: product definition, data model, exact specs for all 10 templates, print CSS, and the acceptance checklist.
 - `src/data.js` — sample resume (Alex Mitchell), empty resume, localStorage helpers.
 - `src/templates.jsx` — the 10 template implementations.
-- Git history: initial build commit plus the margin-control/accessibility commit.
+- Git history: initial build, margin-control/accessibility, identity-card redesign, one-command launch.
 - Absent (do not fabricate): testimonials, user data or analytics, deployed URL, logo or marketing assets.
 
 ## Product Principles
@@ -82,4 +79,4 @@ Constraints:
 
 ## Accessibility & Inclusion
 
-Established standard (PLAN.md §4, reinforced by shipped work): every input has a visible `<label htmlFor>`; visible focus rings on all controls (`focus:ring-2` / `focus-visible:outline`); contrast ≥ 4.5:1 including accent-on-white text; `cursor-pointer` on all clickable elements; `prefers-reduced-motion` respected (transitions only, nothing essential animated); buttons ≥ 44px hit area where practical.
+Established standard (reinforced by shipped work): every input has a visible `<label htmlFor>`; visible focus rings on all controls (`focus:ring-2` / `focus-visible:outline`); contrast ≥ 4.5:1 including accent-on-white text; `cursor-pointer` on all clickable elements; `prefers-reduced-motion` respected (transitions only, nothing essential animated); buttons ≥ 44px hit area where practical.

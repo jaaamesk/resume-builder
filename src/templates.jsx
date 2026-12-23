@@ -9,6 +9,15 @@ import { legibleAccentText } from "./data.js";
 // steps until it does. Fills, rules, and bands keep raw --accent.
 const accentColor = { color: "var(--accent-on-paper)" };
 
+// Root style for every template: the accent as a CSS var plus its
+// AA-legible variant for text on paper white. Band templates add
+// --on-accent, Tech adds --accent-on-dark.
+const tplRootStyle = (accent, extra = {}) => ({
+  "--accent": accent,
+  "--accent-on-paper": legibleAccentText(accent, "#ffffff"),
+  ...extra,
+});
+
 function fmtDate(start, end) {
   const s = (start || "").trim();
   const e = (end || "").trim();
@@ -20,6 +29,21 @@ function cleanBullets(bullets) {
   return (Array.isArray(bullets) ? bullets : [])
     .map((b) => String(b).trim())
     .filter(Boolean);
+}
+
+const degreeLine = (edu) => [edu.degree, edu.field].filter(Boolean).join(" in ");
+
+// Bullet list for a cleaned bullet array; renders nothing when empty.
+// Callers pass their own class string — spacing/size differ per template.
+function BulletList({ bullets, className }) {
+  if (!bullets.length) return null;
+  return (
+    <ul className={className}>
+      {bullets.map((b, i) => (
+        <li key={i}>{b}</li>
+      ))}
+    </ul>
+  );
 }
 
 // Readable text color for user-chosen accent backgrounds: dark text on light
@@ -40,7 +64,7 @@ function onAccentColor(hex) {
 // width; white content areas of the sheet take the full margin. Bands,
 // headers, and grounds themselves still bleed to the paper edge — only the
 // text insets follow the margin preset.
-export function bandTextInset(marginPx, columnWidthPx) {
+function bandTextInset(marginPx, columnWidthPx) {
   return Math.min(marginPx, Math.floor(columnWidthPx * 0.3));
 }
 
@@ -85,13 +109,7 @@ function ExperienceItem({ job }) {
       {job.company && (
         <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>
       )}
-      {bullets.length > 0 && (
-        <ul className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700">
-          {bullets.map((b, i) => (
-            <li key={i}>{b}</li>
-          ))}
-        </ul>
-      )}
+      <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700" />
     </div>
   );
 }
@@ -108,7 +126,7 @@ function EducationItem({ edu }) {
       </div>
       {(edu.degree || edu.field) && (
         <div className="mt-1 text-sm font-bold text-slate-600">
-          {[edu.degree, edu.field].filter(Boolean).join(" in ")}
+          {degreeLine(edu)}
         </div>
       )}
       {edu.detail && <div className="text-sm text-slate-700">{edu.detail}</div>}
@@ -157,7 +175,7 @@ function CenteredHeader({ data, headerClass = "text-center mb-8 border-b-2 pb-6"
 /* 1. Classic Serif */
 export function Classic({ data, accent }) {
   return (
-    <div className="tpl-root bg-white tpl-pad font-serif" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white tpl-pad font-serif" style={tplRootStyle(accent)}>
       <CenteredHeader data={data} />
       {hasSummary(data) && (
         <section className="mb-6">
@@ -204,7 +222,7 @@ export function Modern({ data, accent }) {
   const contacts = contactItems(data);
   const modHeader = "text-base font-bold uppercase mb-3 pb-1 border-b-2";
   return (
-    <div className="tpl-root bg-white tpl-pad font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white tpl-pad font-sans" style={tplRootStyle(accent)}>
       <header className="text-center mb-8">
         {hasName(data) && (
           <h1 aria-level={2} className="text-4xl font-black tracking-tight mb-2 text-slate-900">{data.name}</h1>
@@ -283,7 +301,7 @@ export function Modern({ data, accent }) {
 export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
   const contacts = contactItems(data);
   return (
-    <div className="tpl-root bg-white flex font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent), "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white flex font-sans" style={tplRootStyle(accent, { "--on-accent": onAccentColor(accent) })}>
       <aside
         className="margin-region w-1/3"
         aria-label={asideLabel}
@@ -350,7 +368,7 @@ export function Minimalist({ data, accent }) {
   const contacts = contactItems(data);
   const minHeader = "text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4";
   return (
-    <div className="tpl-root bg-white tpl-pad font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white tpl-pad font-sans" style={tplRootStyle(accent)}>
       <header className="mb-10 pb-6 border-b border-slate-200">
         {hasName(data) && <h1 aria-level={2} className="text-4xl font-semibold mb-2 text-slate-900">{data.name}</h1>}
         {hasTitle(data) && <div className="text-xl text-slate-500 mb-4">{data.title}</div>}
@@ -384,24 +402,21 @@ export function Minimalist({ data, accent }) {
         <section className="mb-8">
           <h2 className={minHeader}>Employment</h2>
           <div className="space-y-5">
-            {data.experience.map((job, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <div className="flex justify-between items-baseline font-bold gap-2">
-                  <span className="text-slate-900">{job.title || ""}</span>
-                  <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
-                    {fmtDate(job.start, job.end)}
-                  </span>
+            {data.experience.map((job, i) => {
+              const bullets = cleanBullets(job.bullets);
+              return (
+                <div key={i} className="print:break-inside-avoid">
+                  <div className="flex justify-between items-baseline font-bold gap-2">
+                    <span className="text-slate-900">{job.title || ""}</span>
+                    <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
+                      {fmtDate(job.start, job.end)}
+                    </span>
+                  </div>
+                  {job.company && <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>}
+                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700" />
                 </div>
-                {job.company && <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>}
-                {cleanBullets(job.bullets).length > 0 && (
-                  <ul className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700">
-                    {cleanBullets(job.bullets).map((b, j) => (
-                      <li key={j}>{b}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -419,7 +434,7 @@ export function Minimalist({ data, accent }) {
                 </div>
                 {(edu.degree || edu.field) && (
                   <div className="mt-1 text-sm font-bold text-slate-600">
-                    {[edu.degree, edu.field].filter(Boolean).join(" in ")}
+                    {degreeLine(edu)}
                   </div>
                 )}
                 {edu.detail && <div className="text-sm text-slate-700">{edu.detail}</div>}
@@ -434,21 +449,22 @@ export function Minimalist({ data, accent }) {
 
 /* 5. Executive */
 export function Executive({ data, accent }) {
+  const execTitle = "text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1";
   return (
     <div
       className="tpl-root bg-white tpl-pad font-serif leading-[1.35]"
-      style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
+      style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-5" />
       {hasSummary(data) && (
         <section className="mb-4">
-          <SectionTitle className="text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1">Summary</SectionTitle>
+          <SectionTitle className={execTitle}>Summary</SectionTitle>
           <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
         </section>
       )}
       {hasSkills(data) && (
         <section className="mb-4">
-          <SectionTitle className="text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1">Skills</SectionTitle>
+          <SectionTitle className={execTitle}>Skills</SectionTitle>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {data.skills.map((s, i) => (
               <div key={i} className="text-[13px]">
@@ -461,7 +477,7 @@ export function Executive({ data, accent }) {
       )}
       {hasExperience(data) && (
         <section className="mb-4">
-          <SectionTitle className="text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1">Employment</SectionTitle>
+          <SectionTitle className={execTitle}>Employment</SectionTitle>
           <div className="space-y-3">
             {data.experience.map((job, i) => (
               <ExperienceItem key={i} job={job} />
@@ -471,7 +487,7 @@ export function Executive({ data, accent }) {
       )}
       {hasEducation(data) && (
         <section className="mb-4">
-          <SectionTitle className="text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1">Education</SectionTitle>
+          <SectionTitle className={execTitle}>Education</SectionTitle>
           <div className="space-y-3">
             {data.education.map((edu, i) => (
               <EducationItem key={i} edu={edu} />
@@ -487,7 +503,7 @@ export function Executive({ data, accent }) {
 export function Creative({ data, accent, margin = 96, pageW = 794 }) {
   const contacts = contactItems(data);
   return (
-    <div className="tpl-root bg-white font-sans" style={{ "--accent": accent, "--on-accent": onAccentColor(accent), "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white font-sans" style={tplRootStyle(accent, { "--on-accent": onAccentColor(accent) })}>
       <header
         className="margin-region"
         style={{
@@ -552,10 +568,11 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
   // Full-bleed dark ground: the text column is the page width, so the cap
   // never binds at the shipped presets and the inset is the margin itself.
   const inset = bandTextInset(margin, pageW);
+  const contacts = contactItems(data);
   return (
     <div
       className="tpl-root bg-slate-900 text-slate-300 font-mono"
-      style={{ "--accent": accent, "--accent-on-dark": "color-mix(in srgb, var(--accent) 42%, white)", "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
+      style={tplRootStyle(accent, { "--accent-on-dark": "color-mix(in srgb, var(--accent) 42%, white)" })}
     >
       <header className="margin-region border-b border-slate-800" style={{ padding: inset }}>
         {hasName(data) && <h1 aria-level={2} className="text-3xl font-bold text-white mb-2">{data.name}</h1>}
@@ -570,12 +587,11 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
             was selectable text on the submittable PDF and polluted ATS
             parsing. The monospace stack and stacked lines carry the
             personality without the prompt tokens. */}
-        {(data.email || data.phone || data.location || data.website) && (
-          <div className="flex flex-col gap-1 text-sm text-slate-400">
-            {data.email && <div>{data.email}</div>}
-            {data.phone && <div>{data.phone}</div>}
-            {data.location && <div>{data.location}</div>}
-            {data.website && <div>{data.website}</div>}
+        {contacts.length > 0 && (
+          <div className="flex flex-col gap-1">
+            {contacts.map((c) => (
+              <div key={c} className="text-sm text-slate-400">{c}</div>
+            ))}
           </div>
         )}
       </header>
@@ -613,13 +629,7 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
                     <div className="text-sm text-slate-400 mb-2">
                       {[job.company, fmtDate(job.start, job.end)].filter(Boolean).join(" | ")}
                     </div>
-                    {bullets.length > 0 && (
-                      <ul className="list-disc list-outside ml-4 space-y-1 text-sm text-slate-300">
-                        {bullets.map((b, j) => (
-                          <li key={j}>{b}</li>
-                        ))}
-                      </ul>
-                    )}
+                    <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 text-sm text-slate-300" />
                   </div>
                 );
               })}
@@ -641,7 +651,7 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
                   <div className="font-bold text-slate-100">{edu.school || ""}</div>
                   <div className="text-sm text-slate-400 mb-1">
                     {[
-                      [edu.degree, edu.field].filter(Boolean).join(" in "),
+                      degreeLine(edu),
                       fmtDate(edu.start, edu.end),
                     ]
                       .filter(Boolean)
@@ -662,7 +672,7 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
 export function Academic({ data, accent }) {
   const contacts = contactItems(data);
   return (
-    <div className="tpl-root bg-white tpl-pad font-serif text-black" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white tpl-pad font-serif text-black" style={tplRootStyle(accent)}>
       <header className="text-center mb-6 border-b border-black pb-4">
         {hasName(data) && (
           <h1 aria-level={2} className="text-2xl font-bold uppercase tracking-wide">{data.name}</h1>
@@ -712,13 +722,7 @@ export function Academic({ data, accent }) {
                     </span>
                     <span className="text-sm whitespace-nowrap">{fmtDate(job.start, job.end)}</span>
                   </div>
-                  {bullets.length > 0 && (
-                    <ul className="list-disc list-outside ml-4 space-y-1 mt-1">
-                      {bullets.map((b, j) => (
-                        <li key={j}>{b}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1" />
                 </div>
               );
             })}
@@ -736,7 +740,7 @@ export function Academic({ data, accent }) {
                   <span className="text-sm whitespace-nowrap">{fmtDate(edu.start, edu.end)}</span>
                 </div>
                 <div>
-                  {[edu.degree, edu.field].filter(Boolean).join(" in ")}
+                  {degreeLine(edu)}
                   {edu.detail && <span> — {edu.detail}</span>}
                 </div>
               </div>
@@ -754,7 +758,7 @@ export function Compact({ data, accent }) {
   return (
     <div
       className="tpl-root bg-white tpl-pad font-serif text-[13px] leading-[1.35]"
-      style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}
+      style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-4" />
       {hasSummary(data) && (
@@ -791,13 +795,7 @@ export function Compact({ data, accent }) {
                     </span>
                   </div>
                   {job.company && <div className="text-[13px] font-bold mb-0.5 text-slate-600">{job.company}</div>}
-                  {bullets.length > 0 && (
-                    <ul className="list-disc list-outside ml-4 space-y-0.5 mt-0.5 text-[13px] text-slate-700">
-                      {bullets.map((b, j) => (
-                        <li key={j}>{b}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-0.5 mt-0.5 text-[13px] text-slate-700" />
                 </div>
               );
             })}
@@ -818,7 +816,7 @@ export function Compact({ data, accent }) {
                 </div>
                 {(edu.degree || edu.field) && (
                   <div className="mt-0.5 text-[13px] font-bold text-slate-600">
-                    {[edu.degree, edu.field].filter(Boolean).join(" in ")}
+                    {degreeLine(edu)}
                   </div>
                 )}
                 {edu.detail && <div className="text-[13px] text-slate-700">{edu.detail}</div>}
@@ -835,7 +833,7 @@ export function Compact({ data, accent }) {
 export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
   const contacts = contactItems(data);
   return (
-    <div className="tpl-root bg-white flex font-sans" style={{ "--accent": accent, "--accent-on-paper": legibleAccentText(accent, "#ffffff") }}>
+    <div className="tpl-root bg-white flex font-sans" style={tplRootStyle(accent)}>
       <aside
         className="margin-region w-1/2 text-white"
         aria-label={asideLabel}

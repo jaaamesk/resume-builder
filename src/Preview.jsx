@@ -61,7 +61,7 @@ export const PAPER_SIZES = {
 
 const SPECIMEN_W = 132;
 
-export function sizeScale(scale) {
+function sizeScale(scale) {
   return Math.max(85, Math.min(110, Number(scale) || 100)) / 100;
 }
 
@@ -123,12 +123,16 @@ function computeBreaks(flow, usableFor, fit) {
   let pageTop = 0;
   let sheet = 0;
   for (const seg of segments) {
-    const usable = usableFor(sheet);
-    const limit = pageTop + usable;
-    if (seg.top + seg.height <= limit) continue;
-    pageTop = seg.avoid && seg.height <= usable ? seg.top : limit;
-    sheet += 1;
-    if (pageTop > breaks[breaks.length - 1]) breaks.push(pageTop);
+    // A segment can cross several sheets (a long splittable gap, or an
+    // avoid taller than one sheet), so cut repeatedly until it fits.
+    while (seg.top + seg.height > pageTop + usableFor(sheet)) {
+      const usable = usableFor(sheet);
+      const next = seg.avoid && seg.height <= usable && seg.top > pageTop ? seg.top : pageTop + usable;
+      if (next <= pageTop) break; // safety: never spin on a zero-height sheet
+      pageTop = next;
+      sheet += 1;
+      if (pageTop > breaks[breaks.length - 1]) breaks.push(pageTop);
+    }
   }
   if (flowEnd > breaks[breaks.length - 1]) breaks.push(flowEnd);
   return breaks;

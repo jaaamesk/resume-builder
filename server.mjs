@@ -33,15 +33,24 @@ async function ensureBuilt() {
     await run("npm", ["install"], "First run: installing dependencies (one time only)");
   }
   const index = join(dist, "index.html");
+  const builtAt = existsSync(index) ? statSync(index).mtimeMs : 0;
+  const newer = (p) => {
+    try {
+      return statSync(p).mtimeMs > builtAt;
+    } catch {
+      return false;
+    }
+  };
+  let srcFiles = [];
+  try {
+    srcFiles = readdirSync(join(root, "src"), { recursive: true });
+  } catch {
+    // No src/ yet: the build below will surface the real error.
+  }
   const stale =
-    !existsSync(index) ||
-    readdirSync(join(root, "src"), { recursive: true }).some((f) => {
-      try {
-        return statSync(join(root, "src", f)).mtimeMs > statSync(index).mtimeMs;
-      } catch {
-        return false;
-      }
-    });
+    builtAt === 0 ||
+    srcFiles.some((f) => newer(join(root, "src", f))) ||
+    ["index.html", "vite.config.js", "package.json"].some((f) => newer(join(root, f)));
   if (stale) await run("npm", ["run", "build"], "Building the app");
 }
 
@@ -81,6 +90,7 @@ let server;
 function scheduleShutdown(delayMs) {
   if (shutdownTimer) return;
   shutdownTimer = setTimeout(() => {
+    shutdownTimer = null;
     if (Date.now() - lastPing < delayMs) return; // a tab came back (reload / second tab)
     console.log("\nTab closed — stopping the server.");
     server.close(() => process.exit(0));
@@ -114,20 +124,21 @@ function handler(req, res) {
     return;
   }
 
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
-  let file = join(dist, rel === sep ? "index.html" : rel);
-  if (!file.startsWith(dist + sep) && file !== dist) { res.writeHead(403).end(); return; }
-  if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html"); // SPA fallback
-
   try {
+    const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
+    let file = join(dist, rel === sep ? "index.html" : rel);
+    if (!file.startsWith(dist + sep) && file !== dist) { res.writeHead(403).end(); return; }
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html"); // SPA fallback
     let body = readFileSync(file);
     if (extname(file) === ".html") {
-      body = Buffer.from(body.toString("utf8").replace("</body>", `${HEARTBEAT}</body>`));
+      const html = body.toString("utf8");
+      if (!html.includes("</body>")) console.warn("Warning: built HTML has no </body>; tab-close shutdown is disabled.");
+      body = Buffer.from(html.replace("</body>", `${HEARTBEAT}</body>`));
       res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache" });
     } else {
       res.writeHead(200, {
         "Content-Type": TYPES[extname(file)] || "application/octet-stream",
-        "Cache-Control": extname(file) === ".html" ? "no-cache" : "public, max-age=3600",
+        "Cache-Control": "public, max-age=3600",
       });
     }
     res.end(req.method === "HEAD" ? undefined : body);
@@ -155,5 +166,11 @@ if (!noOpen) openBrowser(url);
 // after 2 minutes of silence — but only once a tab has pinged at least once.
 setInterval(() => { if (lastPing && Date.now() - lastPing > 120_000) scheduleShutdown(0); }, 15_000).unref();
 
-process.on("SIGINT", () => { console.log("\nStopping."); server.close(() => process.exit(0)); });
-process.on("SIGTERM", () => server.close(() => process.exit(0)));
+// server.close() waits on keep-alive sockets, so force-exit if it hangs.
+const stop = () => {
+  console.log("\nStopping.");
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1000).unref();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);

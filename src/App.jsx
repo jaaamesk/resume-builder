@@ -143,6 +143,29 @@ const ROW_WHAT = {
 
 const insertAt = (arr, i, val) => [...arr.slice(0, i), val, ...arr.slice(i)];
 
+// Map one resume in a store, stamping updatedAt. The id is captured by the
+// caller (not read from s.activeId at apply time), so a confirm opened on
+// one resume can never act on another the user switched to meanwhile.
+const mapResume = (store, id, fn) => ({
+  ...store,
+  resumes: store.resumes.map((r) => (r.id === id ? { ...r, ...fn(r), updatedAt: Date.now() } : r)),
+});
+
+// Hand bytes to the user's disk via a blob URL; revoke after the click's
+// navigation has started (a synchronous revoke races some browsers).
+const downloadBlob = (content, filename) => {
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+// Guidance line under the save stamp (conflict / not-saved / corrupt).
+const statusGuidance =
+  "max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]";
+
 function SwitcherMenu({ resumes, activeId, onSwitch, onRename, onDuplicate, onDelete, onNew, onClose, startRenamingId, onRenamingStart }) {
   const [renaming, setRenaming] = useState(null); // { id, value }
   const rowRefs = useRef(new Map());
@@ -692,14 +715,7 @@ export default function App() {
   // F8: hand the quarantined raw payload back to the user's disk, blob-down
   // downloaded unchanged with a .json suffix so it opens as text. No network.
   const downloadCorruptCopy = () => {
-    if (!corruptArchive) return;
-    const blob = new Blob([corruptArchive.raw], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "resume-builder-damaged-data.json";
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (corruptArchive) downloadBlob(corruptArchive.raw, "resume-builder-damaged-data.json");
   };
 
   // The honest escape hatch from the persistence trade (F3): the whole store
@@ -708,17 +724,8 @@ export default function App() {
   // document and its look settings, not just the one on screen. The blob
   // never leaves the machine — no request is made; it is the same bytes
   // localStorage already holds, handed to the user's own disk.
-  const downloadBackup = () => {
-    const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `resume-builder-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    // Revoke after the click's navigation has started; the file is small and
-    // a synchronous revoke races some browsers' fetch of the blob.
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const downloadBackup = () =>
+    downloadBlob(JSON.stringify(store, null, 2), `resume-builder-backup-${new Date().toISOString().slice(0, 10)}.json`);
 
   // The one-way backup becomes two-way (F22): a previously downloaded
   // backup file is read, validated against the store shape, and — behind
@@ -916,14 +923,8 @@ export default function App() {
   const addToList = (listKey, item) => setData((d) => ({ ...d, [listKey]: [...d[listKey], item] }));
   const removeFromList = (listKey, i) => {
     const resumeId = active.id;
-    const apply = (s) => ({
-      ...s,
-      resumes: s.resumes.map((r) =>
-        r.id === s.activeId
-          ? { ...r, data: { ...r.data, [listKey]: r.data[listKey].filter((_, j) => j !== i) }, updatedAt: Date.now() }
-          : r
-      ),
-    });
+    const apply = (s) =>
+      mapResume(s, resumeId, (r) => ({ data: { ...r.data, [listKey]: r.data[listKey].filter((_, j) => j !== i) } }));
     // A row that holds content asks first; an empty row just goes.
     const item = active.data[listKey][i];
     if (item && hasContent(item)) {
@@ -933,21 +934,11 @@ export default function App() {
         body: "You can undo for a few seconds after.",
         confirmLabel: "Remove",
         onConfirm: () =>
-          destructiveSet("Removed", apply, (s) => ({
-            ...s,
-            resumes: s.resumes.map((r) =>
-              r.id === resumeId
-                ? {
-                    ...r,
-                    data: {
-                      ...r.data,
-                      [listKey]: insertAt(r.data[listKey], Math.min(i, r.data[listKey].length), item),
-                    },
-                    updatedAt: Date.now(),
-                  }
-                : r
-            ),
-          })),
+          destructiveSet("Removed", apply, (s) =>
+            mapResume(s, resumeId, (r) => ({
+              data: { ...r.data, [listKey]: insertAt(r.data[listKey], Math.min(i, r.data[listKey].length), item) },
+            }))
+          ),
       });
       return;
     }
@@ -966,11 +957,10 @@ export default function App() {
       [copy[i], copy[j]] = [copy[j], copy[i]];
       return { ...d, [listKey]: copy };
     };
-    const apply = (r) => ({ ...r, data: swap(r.data), updatedAt: Date.now() });
     destructiveSet(
       "Moved",
-      (s) => ({ ...s, resumes: s.resumes.map((r) => (r.id === s.activeId ? apply(r) : r)) }),
-      (s) => ({ ...s, resumes: s.resumes.map((r) => (r.id === resumeId ? apply(r) : r)) })
+      (s) => mapResume(s, resumeId, (r) => ({ data: swap(r.data) })),
+      (s) => mapResume(s, resumeId, (r) => ({ data: swap(r.data) }))
     );
   };
   const setSetting = (k, v) => updateActive((r) => ({ [k]: v }));
@@ -1088,6 +1078,17 @@ export default function App() {
 
   // Sample loading is silent only when there is nothing to lose; a filled
   // resume must confirm in-world first, naming it.
+  // Capture the target at confirm-open time: the apply must hit the resume
+  // named in the confirm, even if the user switches resumes meanwhile.
+  const replaceData = (nextData, label) => {
+    const resumeId = active.id;
+    const prevData = data;
+    destructiveSet(
+      label,
+      (s) => mapResume(s, resumeId, () => ({ data: nextData })),
+      (s) => mapResume(s, resumeId, () => ({ data: prevData }))
+    );
+  };
   const loadSample = () => {
     if (!hasContent(data)) {
       setData(() => sampleResume);
@@ -1098,21 +1099,7 @@ export default function App() {
       title: "Replace your current content?",
       body: `Loading the sample overwrites "${active.name}". You can undo for a few seconds after.`,
       confirmLabel: "Load sample",
-      onConfirm: () => {
-        const resumeId = active.id;
-        const prevData = data;
-        destructiveSet(
-          "Replaced",
-          (s) => ({
-            ...s,
-            resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...r, data: sampleResume, updatedAt: Date.now() } : r)),
-          }),
-          (s) => ({
-            ...s,
-            resumes: s.resumes.map((r) => (r.id === resumeId ? { ...r, data: prevData, updatedAt: Date.now() } : r)),
-          })
-        );
-      },
+      onConfirm: () => replaceData(sampleResume, "Replaced"),
     });
   };
   const reset = () => {
@@ -1121,21 +1108,7 @@ export default function App() {
       title: "Reset all resume data?",
       body: `Every field in "${active.name}" returns to blank. You can undo for a few seconds after.`,
       confirmLabel: "Reset",
-      onConfirm: () => {
-        const resumeId = active.id;
-        const prevData = data;
-        destructiveSet(
-          "Cleared", // names the action the confirm named it (was: "Deleted")
-          (s) => ({
-            ...s,
-            resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...r, data: emptyResume, updatedAt: Date.now() } : r)),
-          }),
-          (s) => ({
-            ...s,
-            resumes: s.resumes.map((r) => (r.id === resumeId ? { ...r, data: prevData, updatedAt: Date.now() } : r)),
-          })
-        );
-      },
+      onConfirm: () => replaceData(emptyResume, "Cleared"), // names the action the confirm named it (was: "Deleted")
     });
   };
 
@@ -1258,7 +1231,7 @@ export default function App() {
                   to 22rem. Below 1024px the bar is at capacity, so the
                   whisper keeps its old compact form rather than overflowing
                   the 64px bar with wrapped lines. */}
-              <span className="max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]">
+              <span className={statusGuidance}>
                 Choose “Save as PDF” with headers and footers off — the text stays selectable.
               </span>
             </>
@@ -1284,7 +1257,7 @@ export default function App() {
                       : "Saved"}
               </span>
               {saveStatus === "conflict"
-                ? <span className="max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]">
+                ? <span className={statusGuidance}>
                     Newer work was saved in another tab. Reload shows it — anything typed here and not saved is lost.{" "}
                     {/* Reload is honest about its cost (F3): the escape
                         before it hands this tab's in-memory work to the
@@ -1307,7 +1280,7 @@ export default function App() {
                     </button>
                   </span>
                 : saveStatus === "unsaved"
-                ? <span className="max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]">
+                ? <span className={statusGuidance}>
                     Storage unavailable — your work is safe in this tab.{" "}
                     <button
                       type="button"
@@ -1318,7 +1291,7 @@ export default function App() {
                     </button>
                   </span>
                 : saveStatus === "corrupt"
-                ? <span className="max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]">
+                ? <span className={statusGuidance}>
                     Couldn't read your saved data — kept a copy of the damaged file.{" "}
                     {/* The quarantined payload is handed back as-is (F8),
                         same underlined text-action anatomy as Retry/Reload. */}
