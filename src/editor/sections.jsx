@@ -177,6 +177,36 @@ export function EducationSection({ resume, updateList, addToList, removeFromList
   );
 }
 
+const SECTION_LABELS = {
+  summary: "Summary",
+  skills: "Skills",
+  experience: "Employment",
+  education: "Education",
+};
+
+export function SectionOrderSection({ sectionOrder, onMoveSection }) {
+  return (
+    <Section title="Section order">
+      {/* A layout preference, not content: moves are immediate (no confirm
+          or undo, like template/margin changes). On two-column templates
+          each section reorders within its own column. */}
+      {sectionOrder.map((id, i) => (
+        <div key={id} className="flex items-center justify-between gap-2">
+          <span className="text-sm text-[var(--ink)]">{SECTION_LABELS[id]}</span>
+          <div className="flex gap-1">
+            <IconButton label={`Move ${SECTION_LABELS[id]} up`} icon="up" onClick={() => onMoveSection(id, -1)} />
+            <IconButton label={`Move ${SECTION_LABELS[id]} down`} icon="down" onClick={() => onMoveSection(id, 1)} />
+          </div>
+        </div>
+      ))}
+      <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
+        Sections appear on the page in this order. Two-column templates reorder
+        each section within its own column.
+      </p>
+    </Section>
+  );
+}
+
 export function PageSection({ paper, onPaper, margin, onMargin, marginGrid, onToggleMarginGrid, scale, onScale }) {
   return (
     <Section title="Page">

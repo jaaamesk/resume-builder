@@ -74,7 +74,7 @@ const initial = (() => {
 export default function App() {
   const [store, setStore] = useState(initial);
   const active = store.resumes.find((r) => r.id === store.activeId) || store.resumes[0];
-  const { data, templateId, accent, scale, margin, paper } = active;
+  const { data, templateId, accent, scale, margin, paper, sectionOrder } = active;
 
   // A freshly created resume opens its rename input inline (F15).
   const [renamingOnCreate, setRenamingOnCreate] = useState(null);
@@ -113,6 +113,7 @@ export default function App() {
     addToList,
     removeFromList,
     moveInList,
+    moveSection,
     setSetting,
     chooseTemplate,
     switchTo,
@@ -430,6 +431,7 @@ export default function App() {
               margin={margin}
               paper={paper}
               marginGrid={marginGrid}
+              order={sectionOrder}
             />
           </div>
         </div>
@@ -502,6 +504,7 @@ export default function App() {
                 scale={scale}
                 margin={margin}
                 paper={paper}
+                order={sectionOrder}
                 accentSwatches={ACCENT_SWATCHES}
                 onSelect={chooseTemplate}
                 onAccent={(c) => setSetting("accent", c)}
@@ -531,6 +534,8 @@ export default function App() {
           addToList={addToList}
           removeFromList={removeFromList}
           moveInList={moveInList}
+          sectionOrder={sectionOrder}
+          onMoveSection={moveSection}
           paper={paper}
           onPaper={(v) => setSetting("paper", v)}
           margin={margin}

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hasContent, sampleResume } from "./data.js";
+import { DEFAULT_SECTION_ORDER, hasContent, sampleResume } from "./data.js";
 import {
   Classic,
   Modern,
@@ -233,6 +233,7 @@ export default function Preview({
   margin = 96,
   paper = "a4",
   marginGrid = false,
+  order = DEFAULT_SECTION_ORDER,
 }) {
   const containerRef = useRef(null);
   const measureRef = useRef(null);
@@ -396,6 +397,7 @@ export default function Preview({
                                 accent={accent}
                                 margin={margin}
                                 pageW={page.w}
+                                order={order}
                                 asideLabel={`Resume sidebar, page ${k + 1}`}
                               />
                             </div>
@@ -457,7 +459,7 @@ export default function Preview({
                           <div className="page-clip relative overflow-hidden" aria-hidden={k > 0 || undefined} data-dup={k > 0 ? "" : undefined} style={{ height: usableH }}>
                             <div className="page-clip relative overflow-hidden" style={{ height: segH }}>
                               <div style={{ position: "absolute", left: 0, top: -start, width: usableW }}>
-                                <Template data={data} accent={accent} />
+                                <Template data={data} accent={accent} order={order} />
                               </div>
                             </div>
                           </div>
@@ -491,7 +493,7 @@ export default function Preview({
               className="paginated page-sheet print:hidden"
               style={{ position: "absolute", left: -10000, top: 0, width: usableW, visibility: "hidden", ...pageVars }}
             >
-              <Template data={data} accent={accent} margin={margin} pageW={page.w} />
+              <Template data={data} accent={accent} margin={margin} pageW={page.w} order={order} />
             </div>
           </div>
         </div>
@@ -509,6 +511,7 @@ export function TemplateDeck({
   scale = 100,
   margin = 96,
   paper = "a4",
+  order = DEFAULT_SECTION_ORDER,
   accentSwatches = [],
   onSelect,
   onAccent,
@@ -688,7 +691,7 @@ export function TemplateDeck({
                           "--paper-bg": "var(--card)",
                         }}
                       >
-                        <t.Component data={ghost ? sampleResume : data} accent={accent} margin={margin} pageW={page.w} />
+                        <t.Component data={ghost ? sampleResume : data} accent={accent} margin={margin} pageW={page.w} order={order} />
                       </div>
                     </button>
                     <div

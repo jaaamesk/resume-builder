@@ -1,7 +1,8 @@
 // All 10 resume template components. Each receives { data, accent } where
 // data is the resume object from data.js. Empty sections are omitted.
 
-import { legibleAccentText } from "./data.js";
+import { Fragment } from "react";
+import { DEFAULT_SECTION_ORDER, legibleAccentText } from "./data.js";
 
 // Accent-colored TEXT on paper white resolves --accent-on-paper (shared
 // legibleAccentText rule in data.js, computed against paper white): the accent
@@ -90,6 +91,16 @@ function contactItems(d) {
     .filter(Boolean);
 }
 
+// Render section blocks in the user's order. `blocks` maps section id to
+// its JSX (or null when the section has no content); ids a template does
+// not support (e.g. summary on Tech) are skipped, so column templates
+// call this once per zone with only that zone's blocks.
+function orderedSections(order, blocks) {
+  return order.map((id) => blocks[id]).filter(Boolean).map((node, i) => (
+    <Fragment key={i}>{node}</Fragment>
+  ));
+}
+
 function SectionTitle({ children, className = "text-lg font-bold uppercase mb-4 border-b border-slate-200 pb-1", style = accentColor }) {
   return (
     <h2 className={className} style={style}>
@@ -173,54 +184,92 @@ function CenteredHeader({ data, headerClass = "text-center mb-8 border-b-2 pb-6"
 }
 
 /* 1. Classic Serif */
-export function Classic({ data, accent }) {
+export function Classic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+  const sections = {
+    summary: hasSummary(data) && (
+      <section className="mb-6">
+        <SectionTitle>Summary</SectionTitle>
+        <p className={`text-sm leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
+      </section>
+    ),
+    skills: hasSkills(data) && (
+      <section className="mb-6">
+        <SectionTitle>Skills</SectionTitle>
+        <div className="space-y-1">
+          {data.skills.map((s, i) => (
+            <SkillRow key={i} skill={s} />
+          ))}
+        </div>
+      </section>
+    ),
+    experience: hasExperience(data) && (
+      <section className="mb-6">
+        <SectionTitle>Employment</SectionTitle>
+        <div className="space-y-4">
+          {data.experience.map((job, i) => (
+            <ExperienceItem key={i} job={job} />
+          ))}
+        </div>
+      </section>
+    ),
+    education: hasEducation(data) && (
+      <section className="mb-6">
+        <SectionTitle>Education</SectionTitle>
+        <div className="space-y-4">
+          {data.education.map((edu, i) => (
+            <EducationItem key={i} edu={edu} />
+          ))}
+        </div>
+      </section>
+    ),
+  };
   return (
     <div className="tpl-root bg-white tpl-pad font-serif" style={tplRootStyle(accent)}>
       <CenteredHeader data={data} />
-      {hasSummary(data) && (
-        <section className="mb-6">
-          <SectionTitle>Summary</SectionTitle>
-          <p className={`text-sm leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
-        </section>
-      )}
-      {hasSkills(data) && (
-        <section className="mb-6">
-          <SectionTitle>Skills</SectionTitle>
-          <div className="space-y-1">
-            {data.skills.map((s, i) => (
-              <SkillRow key={i} skill={s} />
-            ))}
-          </div>
-        </section>
-      )}
-      {hasExperience(data) && (
-        <section className="mb-6">
-          <SectionTitle>Employment</SectionTitle>
-          <div className="space-y-4">
-            {data.experience.map((job, i) => (
-              <ExperienceItem key={i} job={job} />
-            ))}
-          </div>
-        </section>
-      )}
-      {hasEducation(data) && (
-        <section className="mb-6">
-          <SectionTitle>Education</SectionTitle>
-          <div className="space-y-4">
-            {data.education.map((edu, i) => (
-              <EducationItem key={i} edu={edu} />
-            ))}
-          </div>
-        </section>
-      )}
+      {orderedSections(order, sections)}
     </div>
   );
 }
 
 /* 2. Modern Sans */
-export function Modern({ data, accent }) {
+export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
   const modHeader = "text-base font-bold uppercase mb-3 pb-1 border-b-2";
+  // The left column holds only Skills; the right column reorders.
+  const rightSections = {
+    summary: hasSummary(data) && (
+      <section className="mb-8">
+        <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
+          Summary
+        </SectionTitle>
+        <p className={`text-sm leading-relaxed text-slate-700 ${summaryMeasure}`}>{data.summary}</p>
+      </section>
+    ),
+    experience: hasExperience(data) && (
+      <section className="mb-8">
+        <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
+          Employment
+        </SectionTitle>
+        <div className="space-y-4">
+          {data.experience.map((job, i) => (
+            <ExperienceItem key={i} job={job} />
+          ))}
+        </div>
+      </section>
+    ),
+    education: hasEducation(data) && (
+      <section className="mb-8">
+        <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
+          Education
+        </SectionTitle>
+        <div className="space-y-4">
+          {data.education.map((edu, i) => (
+            <EducationItem key={i} edu={edu} />
+          ))}
+        </div>
+      </section>
+    ),
+  };
   return (
     <div className="tpl-root bg-white tpl-pad font-sans" style={tplRootStyle(accent)}>
       <header className="text-center mb-8">
@@ -259,38 +308,7 @@ export function Modern({ data, accent }) {
           )}
         </div>
         <div className="w-2/3 pl-6">
-          {hasSummary(data) && (
-            <section className="mb-8">
-              <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
-                Summary
-              </SectionTitle>
-              <p className={`text-sm leading-relaxed text-slate-700 ${summaryMeasure}`}>{data.summary}</p>
-            </section>
-          )}
-          {hasExperience(data) && (
-            <section className="mb-8">
-              <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
-                Employment
-              </SectionTitle>
-              <div className="space-y-4">
-                {data.experience.map((job, i) => (
-                  <ExperienceItem key={i} job={job} />
-                ))}
-              </div>
-            </section>
-          )}
-          {hasEducation(data) && (
-            <section className="mb-8">
-              <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
-                Education
-              </SectionTitle>
-              <div className="space-y-4">
-                {data.education.map((edu, i) => (
-                  <EducationItem key={i} edu={edu} />
-                ))}
-              </div>
-            </section>
-          )}
+          {orderedSections(order, rightSections)}
         </div>
       </div>
     </div>
@@ -298,8 +316,48 @@ export function Modern({ data, accent }) {
 }
 
 /* 3. Dark Sidebar */
-export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
+export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
+  const asideSections = {
+    summary: hasSummary(data) && (
+      <div className={`text-sm mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
+    ),
+    skills: hasSkills(data) && (
+      <section>
+        <h2 className="text-lg font-bold uppercase mb-4 border-b border-white/30 pb-1">Skills</h2>
+        <div className="space-y-1.5">
+          {data.skills.map((s, i) => (
+            <div key={i}>
+              <div className="font-bold text-sm">{s.label}</div>
+              <div className="text-sm">{s.items}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ),
+  };
+  const mainSections = {
+    experience: hasExperience(data) && (
+      <section className="mb-6">
+        <SectionTitle>Employment</SectionTitle>
+        <div className="space-y-4">
+          {data.experience.map((job, i) => (
+            <ExperienceItem key={i} job={job} />
+          ))}
+        </div>
+      </section>
+    ),
+    education: hasEducation(data) && (
+      <section className="mb-6">
+        <SectionTitle>Education</SectionTitle>
+        <div className="space-y-4">
+          {data.education.map((edu, i) => (
+            <EducationItem key={i} edu={edu} />
+          ))}
+        </div>
+      </section>
+    ),
+  };
   return (
     <div className="tpl-root bg-white flex font-sans" style={tplRootStyle(accent, { "--on-accent": onAccentColor(accent) })}>
       <aside
@@ -320,53 +378,84 @@ export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel
             ))}
           </div>
         )}
-        {hasSummary(data) && (
-          <div className={`text-sm mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
-        )}
-        {hasSkills(data) && (
-          <section>
-            <h2 className="text-lg font-bold uppercase mb-4 border-b border-white/30 pb-1">Skills</h2>
-            <div className="space-y-1.5">
-              {data.skills.map((s, i) => (
-                <div key={i}>
-                  <div className="font-bold text-sm">{s.label}</div>
-                  <div className="text-sm">{s.items}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {orderedSections(order, asideSections)}
       </aside>
       <div className="margin-region w-2/3 bg-white" style={{ padding: margin }}>
-        {hasExperience(data) && (
-          <section className="mb-6">
-            <SectionTitle>Employment</SectionTitle>
-            <div className="space-y-4">
-              {data.experience.map((job, i) => (
-                <ExperienceItem key={i} job={job} />
-              ))}
-            </div>
-          </section>
-        )}
-        {hasEducation(data) && (
-          <section className="mb-6">
-            <SectionTitle>Education</SectionTitle>
-            <div className="space-y-4">
-              {data.education.map((edu, i) => (
-                <EducationItem key={i} edu={edu} />
-              ))}
-            </div>
-          </section>
-        )}
+        {orderedSections(order, mainSections)}
       </div>
     </div>
   );
 }
 
 /* 4. Minimalist */
-export function Minimalist({ data, accent }) {
+export function Minimalist({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
   const minHeader = "text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4";
+  const sections = {
+    summary: hasSummary(data) && (
+      <section className="mb-8 text-sm leading-relaxed text-slate-600">
+        <p className={summaryMeasure}>{data.summary}</p>
+      </section>
+    ),
+    skills: hasSkills(data) && (
+      <section className="mb-8">
+        <h2 className={minHeader}>Skills</h2>
+        <div className="space-y-1">
+          {data.skills.map((s, i) => (
+            <div key={i} className="text-sm">
+              <span className="font-bold text-slate-900 mr-2">{s.label}</span>
+              <span className="text-slate-600">{s.items}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    ),
+    experience: hasExperience(data) && (
+      <section className="mb-8">
+        <h2 className={minHeader}>Employment</h2>
+        <div className="space-y-5">
+          {data.experience.map((job, i) => {
+            const bullets = cleanBullets(job.bullets);
+            return (
+              <div key={i} className="print:break-inside-avoid">
+                <div className="flex justify-between items-baseline font-bold gap-2">
+                  <span className="text-slate-900">{job.title || ""}</span>
+                  <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
+                    {fmtDate(job.start, job.end)}
+                  </span>
+                </div>
+                {job.company && <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>}
+                <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700" />
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    ),
+    education: hasEducation(data) && (
+      <section className="mb-8">
+        <h2 className={minHeader}>Education</h2>
+        <div className="space-y-5">
+          {data.education.map((edu, i) => (
+            <div key={i} className="print:break-inside-avoid">
+              <div className="flex justify-between items-baseline font-bold gap-2">
+                <span className="text-slate-900">{edu.school || ""}</span>
+                <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
+                  {fmtDate(edu.start, edu.end)}
+                </span>
+              </div>
+              {(edu.degree || edu.field) && (
+                <div className="mt-1 text-sm font-bold text-slate-600">
+                  {degreeLine(edu)}
+                </div>
+              )}
+              {edu.detail && <div className="text-sm text-slate-700">{edu.detail}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+    ),
+  };
   return (
     <div className="tpl-root bg-white tpl-pad font-sans" style={tplRootStyle(accent)}>
       <header className="mb-10 pb-6 border-b border-slate-200">
@@ -380,128 +469,114 @@ export function Minimalist({ data, accent }) {
           </div>
         )}
       </header>
-      {hasSummary(data) && (
-        <section className="mb-8 text-sm leading-relaxed text-slate-600">
-          <p className={summaryMeasure}>{data.summary}</p>
-        </section>
-      )}
-      {hasSkills(data) && (
-        <section className="mb-8">
-          <h2 className={minHeader}>Skills</h2>
-          <div className="space-y-1">
-            {data.skills.map((s, i) => (
-              <div key={i} className="text-sm">
-                <span className="font-bold text-slate-900 mr-2">{s.label}</span>
-                <span className="text-slate-600">{s.items}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {hasExperience(data) && (
-        <section className="mb-8">
-          <h2 className={minHeader}>Employment</h2>
-          <div className="space-y-5">
-            {data.experience.map((job, i) => {
-              const bullets = cleanBullets(job.bullets);
-              return (
-                <div key={i} className="print:break-inside-avoid">
-                  <div className="flex justify-between items-baseline font-bold gap-2">
-                    <span className="text-slate-900">{job.title || ""}</span>
-                    <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
-                      {fmtDate(job.start, job.end)}
-                    </span>
-                  </div>
-                  {job.company && <div className="text-sm font-bold mb-1 text-slate-600">{job.company}</div>}
-                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1 text-sm text-slate-700" />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {hasEducation(data) && (
-        <section className="mb-8">
-          <h2 className={minHeader}>Education</h2>
-          <div className="space-y-5">
-            {data.education.map((edu, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <div className="flex justify-between items-baseline font-bold gap-2">
-                  <span className="text-slate-900">{edu.school || ""}</span>
-                  <span className="text-sm font-normal text-slate-500 whitespace-nowrap">
-                    {fmtDate(edu.start, edu.end)}
-                  </span>
-                </div>
-                {(edu.degree || edu.field) && (
-                  <div className="mt-1 text-sm font-bold text-slate-600">
-                    {degreeLine(edu)}
-                  </div>
-                )}
-                {edu.detail && <div className="text-sm text-slate-700">{edu.detail}</div>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {orderedSections(order, sections)}
+
+
+
+
     </div>
   );
 }
 
 /* 5. Executive */
-export function Executive({ data, accent }) {
+export function Executive({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   const execTitle = "text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1";
+  const sections = {
+        summary: hasSummary(data) && (
+      <section className="mb-4">
+        <SectionTitle className={execTitle}>Summary</SectionTitle>
+        <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
+      </section>
+        ),
+        skills: hasSkills(data) && (
+      <section className="mb-4">
+        <SectionTitle className={execTitle}>Skills</SectionTitle>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {data.skills.map((s, i) => (
+            <div key={i} className="text-[13px]">
+              <span className="font-bold text-slate-900 mr-2">{s.label}</span>
+              <span className="text-slate-500 italic">{s.items}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+        ),
+        experience: hasExperience(data) && (
+      <section className="mb-4">
+        <SectionTitle className={execTitle}>Employment</SectionTitle>
+        <div className="space-y-3">
+          {data.experience.map((job, i) => (
+            <ExperienceItem key={i} job={job} />
+          ))}
+        </div>
+      </section>
+        ),
+        education: hasEducation(data) && (
+      <section className="mb-4">
+        <SectionTitle className={execTitle}>Education</SectionTitle>
+        <div className="space-y-3">
+          {data.education.map((edu, i) => (
+            <EducationItem key={i} edu={edu} />
+          ))}
+        </div>
+      </section>
+        ),
+  };
   return (
     <div
       className="tpl-root bg-white tpl-pad font-serif leading-[1.35]"
       style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-5" />
-      {hasSummary(data) && (
-        <section className="mb-4">
-          <SectionTitle className={execTitle}>Summary</SectionTitle>
-          <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
-        </section>
-      )}
-      {hasSkills(data) && (
-        <section className="mb-4">
-          <SectionTitle className={execTitle}>Skills</SectionTitle>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {data.skills.map((s, i) => (
-              <div key={i} className="text-[13px]">
-                <span className="font-bold text-slate-900 mr-2">{s.label}</span>
-                <span className="text-slate-500 italic">{s.items}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {hasExperience(data) && (
-        <section className="mb-4">
-          <SectionTitle className={execTitle}>Employment</SectionTitle>
-          <div className="space-y-3">
-            {data.experience.map((job, i) => (
-              <ExperienceItem key={i} job={job} />
-            ))}
-          </div>
-        </section>
-      )}
-      {hasEducation(data) && (
-        <section className="mb-4">
-          <SectionTitle className={execTitle}>Education</SectionTitle>
-          <div className="space-y-3">
-            {data.education.map((edu, i) => (
-              <EducationItem key={i} edu={edu} />
-            ))}
-          </div>
-        </section>
-      )}
+      {orderedSections(order, sections)}
+
+
+
+
     </div>
   );
 }
 
 /* 6. Creative */
-export function Creative({ data, accent, margin = 96, pageW = 794 }) {
+export function Creative({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
+  const sections = {
+          summary: hasSummary(data) && (
+        <section className="mb-8 text-sm italic text-slate-600 text-center leading-relaxed">
+          <p className={`mx-auto ${summaryMeasure}`}>{data.summary}</p>
+        </section>
+          ),
+          skills: hasSkills(data) && (
+        <section className="mb-6">
+          <SectionTitle>Skills</SectionTitle>
+          <div className="space-y-1">
+            {data.skills.map((s, i) => (
+              <SkillRow key={i} skill={s} />
+            ))}
+          </div>
+        </section>
+          ),
+          experience: hasExperience(data) && (
+        <section className="mb-6">
+          <SectionTitle>Employment</SectionTitle>
+          <div className="space-y-4">
+            {data.experience.map((job, i) => (
+              <ExperienceItem key={i} job={job} />
+            ))}
+          </div>
+        </section>
+          ),
+          education: hasEducation(data) && (
+        <section className="mb-6">
+          <SectionTitle>Education</SectionTitle>
+          <div className="space-y-4">
+            {data.education.map((edu, i) => (
+              <EducationItem key={i} edu={edu} />
+            ))}
+          </div>
+        </section>
+          ),
+  };
   return (
     <div className="tpl-root bg-white font-sans" style={tplRootStyle(accent, { "--on-accent": onAccentColor(accent) })}>
       <header
@@ -523,52 +598,91 @@ export function Creative({ data, accent, margin = 96, pageW = 794 }) {
         )}
       </header>
       <div className="margin-region" style={{ padding: margin }}>
-        {hasSummary(data) && (
-          <section className="mb-8 text-sm italic text-slate-600 text-center leading-relaxed">
-            <p className={`mx-auto ${summaryMeasure}`}>{data.summary}</p>
-          </section>
-        )}
-        {hasSkills(data) && (
-          <section className="mb-6">
-            <SectionTitle>Skills</SectionTitle>
-            <div className="space-y-1">
-              {data.skills.map((s, i) => (
-                <SkillRow key={i} skill={s} />
-              ))}
-            </div>
-          </section>
-        )}
-        {hasExperience(data) && (
-          <section className="mb-6">
-            <SectionTitle>Employment</SectionTitle>
-            <div className="space-y-4">
-              {data.experience.map((job, i) => (
-                <ExperienceItem key={i} job={job} />
-              ))}
-            </div>
-          </section>
-        )}
-        {hasEducation(data) && (
-          <section className="mb-6">
-            <SectionTitle>Education</SectionTitle>
-            <div className="space-y-4">
-              {data.education.map((edu, i) => (
-                <EducationItem key={i} edu={edu} />
-              ))}
-            </div>
-          </section>
-        )}
+      {orderedSections(order, sections)}
+
+
+
+
       </div>
     </div>
   );
 }
 
 /* 7. Tech / Dev */
-export function Tech({ data, accent, margin = 96, pageW = 794 }) {
+export function Tech({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER }) {
   // Full-bleed dark ground: the text column is the page width, so the cap
   // never binds at the shipped presets and the inset is the margin itself.
   const inset = bandTextInset(margin, pageW);
   const contacts = contactItems(data);
+  const sections = {
+          skills: hasSkills(data) && (
+        <section>
+          <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-700 pb-1" style={{ color: "var(--accent-on-dark)" }}>
+            Skills
+          </h2>
+          <div className="space-y-1">
+            {data.skills.map((s, i) => (
+              <div key={i} className="text-sm">
+                <span className="font-bold text-slate-100 mr-2">{s.label}</span>
+                <span className="text-slate-400">{s.items}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+          ),
+          experience: hasExperience(data) && (
+        <section>
+          <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
+            Employment
+          </h2>
+          <div className="space-y-6 pl-4 border-l border-slate-700">
+            {data.experience.map((job, i) => {
+              const bullets = cleanBullets(job.bullets);
+              return (
+                <div key={i} className="relative print:break-inside-avoid">
+                  <span
+                    className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-slate-900 border-2"
+                    style={{ borderColor: "var(--accent)" }}
+                  />
+                  <div className="font-bold text-slate-100">{job.title || ""}</div>
+                  <div className="text-sm text-slate-400 mb-2">
+                    {[job.company, fmtDate(job.start, job.end)].filter(Boolean).join(" | ")}
+                  </div>
+                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 text-sm text-slate-300" />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+          ),
+          education: hasEducation(data) && (
+        <section>
+          <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
+            Education
+          </h2>
+          <div className="space-y-6 pl-4 border-l border-slate-700">
+            {data.education.map((edu, i) => (
+              <div key={i} className="relative print:break-inside-avoid">
+                <span
+                  className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-slate-900 border-2"
+                  style={{ borderColor: "var(--accent)" }}
+                />
+                <div className="font-bold text-slate-100">{edu.school || ""}</div>
+                <div className="text-sm text-slate-400 mb-1">
+                  {[
+                    degreeLine(edu),
+                    fmtDate(edu.start, edu.end),
+                  ]
+                    .filter(Boolean)
+                    .join(" | ")}
+                </div>
+                {edu.detail && <div className="text-sm text-slate-300">{edu.detail}</div>}
+              </div>
+            ))}
+          </div>
+        </section>
+          ),
+  };
   return (
     <div
       className="tpl-root bg-slate-900 text-slate-300 font-mono"
@@ -596,81 +710,79 @@ export function Tech({ data, accent, margin = 96, pageW = 794 }) {
         )}
       </header>
       <div className="margin-region" style={{ padding: inset }}>
-        {hasSkills(data) && (
-          <section>
-            <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-700 pb-1" style={{ color: "var(--accent-on-dark)" }}>
-              Skills
-            </h2>
-            <div className="space-y-1">
-              {data.skills.map((s, i) => (
-                <div key={i} className="text-sm">
-                  <span className="font-bold text-slate-100 mr-2">{s.label}</span>
-                  <span className="text-slate-400">{s.items}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-        {hasExperience(data) && (
-          <section>
-            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
-              Employment
-            </h2>
-            <div className="space-y-6 pl-4 border-l border-slate-700">
-              {data.experience.map((job, i) => {
-                const bullets = cleanBullets(job.bullets);
-                return (
-                  <div key={i} className="relative print:break-inside-avoid">
-                    <span
-                      className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-slate-900 border-2"
-                      style={{ borderColor: "var(--accent)" }}
-                    />
-                    <div className="font-bold text-slate-100">{job.title || ""}</div>
-                    <div className="text-sm text-slate-400 mb-2">
-                      {[job.company, fmtDate(job.start, job.end)].filter(Boolean).join(" | ")}
-                    </div>
-                    <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 text-sm text-slate-300" />
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-        {hasEducation(data) && (
-          <section>
-            <h2 className="text-sm font-bold uppercase mb-4 mt-8" style={{ color: "var(--accent-on-dark)" }}>
-              Education
-            </h2>
-            <div className="space-y-6 pl-4 border-l border-slate-700">
-              {data.education.map((edu, i) => (
-                <div key={i} className="relative print:break-inside-avoid">
-                  <span
-                    className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-slate-900 border-2"
-                    style={{ borderColor: "var(--accent)" }}
-                  />
-                  <div className="font-bold text-slate-100">{edu.school || ""}</div>
-                  <div className="text-sm text-slate-400 mb-1">
-                    {[
-                      degreeLine(edu),
-                      fmtDate(edu.start, edu.end),
-                    ]
-                      .filter(Boolean)
-                      .join(" | ")}
-                  </div>
-                  {edu.detail && <div className="text-sm text-slate-300">{edu.detail}</div>}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {orderedSections(order, sections)}
+
+
+
       </div>
     </div>
   );
 }
 
 /* 8. Academic */
-export function Academic({ data, accent }) {
+export function Academic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
+  const sections = {
+        summary: hasSummary(data) && (
+      <section className="mb-6">
+        <h2 className="text-sm font-bold uppercase text-center mb-2">Summary</h2>
+        <p className={`text-sm text-center leading-relaxed mx-auto ${summaryMeasure}`}>{data.summary}</p>
+      </section>
+        ),
+        skills: hasSkills(data) && (
+      <section className="mb-6">
+        <h2 className="text-sm font-bold uppercase text-center mb-2">Skills</h2>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {data.skills.map((s, i) => (
+            <div key={i} className="text-sm">
+              <span className="font-bold mr-2">{s.label}</span>
+              <span className="text-slate-600 italic">{s.items}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+        ),
+        experience: hasExperience(data) && (
+      <section className="mb-6">
+        <h2 className="text-sm font-bold uppercase text-center mb-2">Employment</h2>
+        <div className="space-y-3 text-sm">
+          {data.experience.map((job, i) => {
+            const bullets = cleanBullets(job.bullets);
+            return (
+              <div key={i} className="print:break-inside-avoid">
+                <div className="flex justify-between items-baseline gap-2">
+                  <span className="font-bold">
+                    {[job.title, job.company].filter(Boolean).join(", ")}
+                  </span>
+                  <span className="text-sm whitespace-nowrap">{fmtDate(job.start, job.end)}</span>
+                </div>
+                <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1" />
+              </div>
+            );
+          })}
+        </div>
+      </section>
+        ),
+        education: hasEducation(data) && (
+      <section className="mb-6">
+        <h2 className="text-sm font-bold uppercase text-center mb-2">Education</h2>
+        <div className="space-y-3 text-sm">
+          {data.education.map((edu, i) => (
+            <div key={i} className="print:break-inside-avoid">
+              <div className="flex justify-between items-baseline gap-2">
+                <span className="font-bold">{edu.school || ""}</span>
+                <span className="text-sm whitespace-nowrap">{fmtDate(edu.start, edu.end)}</span>
+              </div>
+              <div>
+                {degreeLine(edu)}
+                {edu.detail && <span> — {edu.detail}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+        ),
+  };
   return (
     <div className="tpl-root bg-white tpl-pad font-serif text-black" style={tplRootStyle(accent)}>
       <header className="text-center mb-6 border-b border-black pb-4">
@@ -689,149 +801,142 @@ export function Academic({ data, accent }) {
           </div>
         )}
       </header>
-      {hasSummary(data) && (
-        <section className="mb-6">
-          <h2 className="text-sm font-bold uppercase text-center mb-2">Summary</h2>
-          <p className={`text-sm text-center leading-relaxed mx-auto ${summaryMeasure}`}>{data.summary}</p>
-        </section>
-      )}
-      {hasSkills(data) && (
-        <section className="mb-6">
-          <h2 className="text-sm font-bold uppercase text-center mb-2">Skills</h2>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {data.skills.map((s, i) => (
-              <div key={i} className="text-sm">
-                <span className="font-bold mr-2">{s.label}</span>
-                <span className="text-slate-600 italic">{s.items}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {hasExperience(data) && (
-        <section className="mb-6">
-          <h2 className="text-sm font-bold uppercase text-center mb-2">Employment</h2>
-          <div className="space-y-3 text-sm">
-            {data.experience.map((job, i) => {
-              const bullets = cleanBullets(job.bullets);
-              return (
-                <div key={i} className="print:break-inside-avoid">
-                  <div className="flex justify-between items-baseline gap-2">
-                    <span className="font-bold">
-                      {[job.title, job.company].filter(Boolean).join(", ")}
-                    </span>
-                    <span className="text-sm whitespace-nowrap">{fmtDate(job.start, job.end)}</span>
-                  </div>
-                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-1 mt-1" />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {hasEducation(data) && (
-        <section className="mb-6">
-          <h2 className="text-sm font-bold uppercase text-center mb-2">Education</h2>
-          <div className="space-y-3 text-sm">
-            {data.education.map((edu, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <div className="flex justify-between items-baseline gap-2">
-                  <span className="font-bold">{edu.school || ""}</span>
-                  <span className="text-sm whitespace-nowrap">{fmtDate(edu.start, edu.end)}</span>
-                </div>
-                <div>
-                  {degreeLine(edu)}
-                  {edu.detail && <span> — {edu.detail}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {orderedSections(order, sections)}
+
+
+
+
     </div>
   );
 }
 
 /* 9. Compact */
-export function Compact({ data, accent }) {
+export function Compact({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   const compTitle = "text-base font-bold uppercase mb-2 pb-1 border-b border-slate-200";
+  const sections = {
+        summary: hasSummary(data) && (
+      <section className="mb-4">
+        <SectionTitle className={compTitle}>Summary</SectionTitle>
+        <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
+      </section>
+        ),
+        skills: hasSkills(data) && (
+      <section className="mb-4">
+        <SectionTitle className={compTitle}>Skills</SectionTitle>
+        <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+          {data.skills.map((s, i) => (
+            <div key={i} className="text-[13px]">
+              <span className="font-bold text-slate-900 mr-2">{s.label}</span>
+              <span className="text-slate-500 italic">{s.items}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+        ),
+        experience: hasExperience(data) && (
+      <section className="mb-4">
+        <SectionTitle className={compTitle}>Employment</SectionTitle>
+        <div className="space-y-2.5">
+          {data.experience.map((job, i) => {
+            const bullets = cleanBullets(job.bullets);
+            return (
+              <div key={i} className="print:break-inside-avoid">
+                <div className="flex justify-between items-baseline font-bold gap-2">
+                  <span className="text-slate-900">{job.title || ""}</span>
+                  <span className="text-[13px] font-normal text-slate-500 whitespace-nowrap">
+                    {fmtDate(job.start, job.end)}
+                  </span>
+                </div>
+                {job.company && <div className="text-[13px] font-bold mb-0.5 text-slate-600">{job.company}</div>}
+                <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-0.5 mt-0.5 text-[13px] text-slate-700" />
+              </div>
+            );
+          })}
+        </div>
+      </section>
+        ),
+        education: hasEducation(data) && (
+      <section className="mb-4">
+        <SectionTitle className={compTitle}>Education</SectionTitle>
+        <div className="space-y-2.5">
+          {data.education.map((edu, i) => (
+            <div key={i} className="print:break-inside-avoid">
+              <div className="flex justify-between items-baseline font-bold gap-2">
+                <span className="text-slate-900">{edu.school || ""}</span>
+                <span className="text-[13px] font-normal text-slate-500 whitespace-nowrap">
+                  {fmtDate(edu.start, edu.end)}
+                </span>
+              </div>
+              {(edu.degree || edu.field) && (
+                <div className="mt-0.5 text-[13px] font-bold text-slate-600">
+                  {degreeLine(edu)}
+                </div>
+              )}
+              {edu.detail && <div className="text-[13px] text-slate-700">{edu.detail}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+        ),
+  };
   return (
     <div
       className="tpl-root bg-white tpl-pad font-serif text-[13px] leading-[1.35]"
       style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-4" />
-      {hasSummary(data) && (
-        <section className="mb-4">
-          <SectionTitle className={compTitle}>Summary</SectionTitle>
-          <p className={`text-[13px] leading-relaxed ${summaryMeasure}`}>{data.summary}</p>
-        </section>
-      )}
-      {hasSkills(data) && (
-        <section className="mb-4">
-          <SectionTitle className={compTitle}>Skills</SectionTitle>
-          <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-            {data.skills.map((s, i) => (
-              <div key={i} className="text-[13px]">
-                <span className="font-bold text-slate-900 mr-2">{s.label}</span>
-                <span className="text-slate-500 italic">{s.items}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {hasExperience(data) && (
-        <section className="mb-4">
-          <SectionTitle className={compTitle}>Employment</SectionTitle>
-          <div className="space-y-2.5">
-            {data.experience.map((job, i) => {
-              const bullets = cleanBullets(job.bullets);
-              return (
-                <div key={i} className="print:break-inside-avoid">
-                  <div className="flex justify-between items-baseline font-bold gap-2">
-                    <span className="text-slate-900">{job.title || ""}</span>
-                    <span className="text-[13px] font-normal text-slate-500 whitespace-nowrap">
-                      {fmtDate(job.start, job.end)}
-                    </span>
-                  </div>
-                  {job.company && <div className="text-[13px] font-bold mb-0.5 text-slate-600">{job.company}</div>}
-                  <BulletList bullets={bullets} className="list-disc list-outside ml-4 space-y-0.5 mt-0.5 text-[13px] text-slate-700" />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {hasEducation(data) && (
-        <section className="mb-4">
-          <SectionTitle className={compTitle}>Education</SectionTitle>
-          <div className="space-y-2.5">
-            {data.education.map((edu, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <div className="flex justify-between items-baseline font-bold gap-2">
-                  <span className="text-slate-900">{edu.school || ""}</span>
-                  <span className="text-[13px] font-normal text-slate-500 whitespace-nowrap">
-                    {fmtDate(edu.start, edu.end)}
-                  </span>
-                </div>
-                {(edu.degree || edu.field) && (
-                  <div className="mt-0.5 text-[13px] font-bold text-slate-600">
-                    {degreeLine(edu)}
-                  </div>
-                )}
-                {edu.detail && <div className="text-[13px] text-slate-700">{edu.detail}</div>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {orderedSections(order, sections)}
+
+
+
+
     </div>
   );
 }
 
 /* 10. 50/50 Split */
-export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar" }) {
+export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER }) {
   const contacts = contactItems(data);
+  const asideSections = {
+          summary: hasSummary(data) && (
+        <div className={`text-sm text-white/90 mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
+          ),
+          skills: hasSkills(data) && (
+        <section>
+          <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-200 pb-1">Skills</h2>
+          <div className="space-y-1.5">
+            {data.skills.map((s, i) => (
+              <div key={i}>
+                <div className="font-bold text-white text-sm">{s.label}</div>
+                <div className="text-white/80 text-sm">{s.items}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+          ),
+  };
+  const mainSections = {
+          experience: hasExperience(data) && (
+        <section className="mb-6">
+          <SectionTitle>Employment</SectionTitle>
+          <div className="space-y-4">
+            {data.experience.map((job, i) => (
+              <ExperienceItem key={i} job={job} />
+            ))}
+          </div>
+        </section>
+          ),
+          education: hasEducation(data) && (
+        <section className="mb-6">
+          <SectionTitle>Education</SectionTitle>
+          <div className="space-y-4">
+            {data.education.map((edu, i) => (
+              <EducationItem key={i} edu={edu} />
+            ))}
+          </div>
+        </section>
+          ),
+  };
   return (
     <div className="tpl-root bg-white flex font-sans" style={tplRootStyle(accent)}>
       <aside
@@ -848,44 +953,14 @@ export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Re
             ))}
           </div>
         )}
-        {hasSummary(data) && (
-          <div className={`text-sm text-white/90 mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
-        )}
-        {hasSkills(data) && (
-          <section>
-            <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-200 pb-1">Skills</h2>
-            <div className="space-y-1.5">
-              {data.skills.map((s, i) => (
-                <div key={i}>
-                  <div className="font-bold text-white text-sm">{s.label}</div>
-                  <div className="text-white/80 text-sm">{s.items}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+
+
+        {orderedSections(order, asideSections)}
       </aside>
       <div className="margin-region w-1/2 bg-white" style={{ padding: margin }}>
-        {hasExperience(data) && (
-          <section className="mb-6">
-            <SectionTitle>Employment</SectionTitle>
-            <div className="space-y-4">
-              {data.experience.map((job, i) => (
-                <ExperienceItem key={i} job={job} />
-              ))}
-            </div>
-          </section>
-        )}
-        {hasEducation(data) && (
-          <section className="mb-6">
-            <SectionTitle>Education</SectionTitle>
-            <div className="space-y-4">
-              {data.education.map((edu, i) => (
-                <EducationItem key={i} edu={edu} />
-              ))}
-            </div>
-          </section>
-        )}
+        {orderedSections(order, mainSections)}
+
+
       </div>
     </div>
   );

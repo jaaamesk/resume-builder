@@ -7,6 +7,7 @@ import {
   GetStartedSection,
   PageSection,
   PersonalSection,
+  SectionOrderSection,
   SkillsSection,
   SummarySection,
 } from "./editor/sections.jsx";
@@ -18,6 +19,8 @@ export default function Editor({
   addToList,
   removeFromList,
   moveInList,
+  sectionOrder,
+  onMoveSection,
   paper,
   onPaper,
   margin,
@@ -77,6 +80,7 @@ export default function Editor({
           removeFromList={removeFromList}
           moveInList={moveInList}
         />
+        <SectionOrderSection sectionOrder={sectionOrder} onMoveSection={onMoveSection} />
         <PageSection
           paper={paper}
           onPaper={onPaper}

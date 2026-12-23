@@ -217,6 +217,27 @@ export function relativeTime(ts) {
   return new Date(ts).toLocaleDateString();
 }
 
+// Section order: the sequence sections render in. Templates render in
+// this order within each layout zone (single-flow templates get the full
+// reorder; column templates reorder within their column).
+export const SECTION_IDS = ["summary", "skills", "experience", "education"];
+export const DEFAULT_SECTION_ORDER = [...SECTION_IDS];
+
+function normalizeSectionOrder(raw) {
+  const seen = new Set();
+  const order = [];
+  if (Array.isArray(raw)) {
+    for (const id of raw) {
+      if (SECTION_IDS.includes(id) && !seen.has(id)) {
+        seen.add(id);
+        order.push(id);
+      }
+    }
+  }
+  for (const id of SECTION_IDS) if (!seen.has(id)) order.push(id);
+  return order;
+}
+
 function normalizeSettings(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const str = (v, d) => (typeof v === "string" && v ? v : d);
@@ -228,6 +249,7 @@ function normalizeSettings(raw) {
     scale: Number.isFinite(r.scale) && r.scale >= 85 && r.scale <= 110 ? r.scale : 100,
     margin: MARGIN_CHOICES.includes(r.margin) ? r.margin : 96,
     paper: PAPERS.includes(r.paper) ? r.paper : "a4",
+    sectionOrder: normalizeSectionOrder(r.sectionOrder),
   };
 }
 
@@ -262,6 +284,7 @@ export function copyResume(entry, siblings) {
     scale: entry.scale,
     margin: entry.margin,
     paper: entry.paper,
+    sectionOrder: entry.sectionOrder || DEFAULT_SECTION_ORDER,
   };
 }
 

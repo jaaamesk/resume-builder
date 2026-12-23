@@ -1,6 +1,7 @@
 import {
   copyResume,
   createResume,
+  DEFAULT_SECTION_ORDER,
   defaultMarginFor,
   emptyResume,
   hasContent,
@@ -87,6 +88,18 @@ export function useResumeActions(store, setStore, { openConfirm, destructiveSet,
     );
   };
   const setSetting = (k, v) => updateActive((r) => ({ [k]: v }));
+
+  // Section order is a layout preference, not content: immediate, no
+  // confirm or undo (like template and margin changes).
+  const moveSection = (id, dir) => {
+    const order = active.sectionOrder || DEFAULT_SECTION_ORDER;
+    const i = order.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    const next = [...order];
+    [next[i], next[j]] = [next[j], next[i]];
+    setSetting("sectionOrder", next);
+  };
 
   // Switching templates adopts the new template's default margin only while
   // the margin still equals the previous template's default; a customized
@@ -215,6 +228,7 @@ export function useResumeActions(store, setStore, { openConfirm, destructiveSet,
     addToList,
     removeFromList,
     moveInList,
+    moveSection,
     setSetting,
     chooseTemplate,
     switchTo,
