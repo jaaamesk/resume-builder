@@ -222,6 +222,12 @@ export function relativeTime(ts) {
 // reorder; column templates reorder within their column).
 export const SECTION_IDS = ["summary", "skills", "experience", "education"];
 export const DEFAULT_SECTION_ORDER = [...SECTION_IDS];
+export const SECTION_LABELS = {
+  summary: "Summary",
+  skills: "Skills",
+  experience: "Employment",
+  education: "Education",
+};
 
 function normalizeSectionOrder(raw) {
   const seen = new Set();

@@ -2,7 +2,8 @@
 // data is the resume object from data.js. Empty sections are omitted.
 
 import { Fragment } from "react";
-import { DEFAULT_SECTION_ORDER, legibleAccentText } from "./data.js";
+import { createPortal } from "react-dom";
+import { DEFAULT_SECTION_ORDER, legibleAccentText, SECTION_LABELS } from "./data.js";
 
 // Accent-colored TEXT on paper white resolves --accent-on-paper (shared
 // legibleAccentText rule in data.js, computed against paper white): the accent
@@ -91,14 +92,123 @@ function contactItems(d) {
     .filter(Boolean);
 }
 
+// Six-dot grip, the drag affordance for a section on the preview sheet.
+function DragHandle({ label, onPointerDown }) {
+  return (
+    // Pointer-only affordance: hidden from the a11y tree (it cannot be
+    // keyboard-activated); the editor's arrow buttons are the accessible
+    // path for the same reorder. The title stays for the visual tooltip.
+    <span
+      data-drag-handle={label}
+      aria-hidden="true"
+      title="Drag to reorder"
+      onPointerDown={onPointerDown}
+      className="drag-handle absolute right-0 top-0.5 z-10 p-1 rounded text-[var(--ink-soft)] opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing transition-opacity duration-150 print:hidden"
+    >
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+        <circle cx="3" cy="3" r="1.4" />
+        <circle cx="7" cy="3" r="1.4" />
+        <circle cx="3" cy="8" r="1.4" />
+        <circle cx="7" cy="8" r="1.4" />
+        <circle cx="3" cy="13" r="1.4" />
+        <circle cx="7" cy="13" r="1.4" />
+      </svg>
+    </span>
+  );
+}
+
 // Render section blocks in the user's order. `blocks` maps section id to
 // its JSX (or null when the section has no content); ids a template does
 // not support (e.g. summary on Tech) are skipped, so column templates
-// call this once per zone with only that zone's blocks.
-function orderedSections(order, blocks) {
-  return order.map((id) => blocks[id]).filter(Boolean).map((node, i) => (
-    <Fragment key={i}>{node}</Fragment>
-  ));
+// call this once per zone with only that zone's blocks. With a `drag`
+// descriptor (every sheet, every zone), each block is
+// wrapped in a positioned wrapper carrying a grip handle and a drop
+// indicator; the wrapper's bottom margin collapses through it, so the
+// layout is unchanged from the bare render.
+function orderedSections(order, blocks, drag) {
+  const out = [];
+  for (const id of order) {
+    const node = blocks[id];
+    if (!node) continue;
+    if (!drag) {
+      out.push(
+        <Fragment key={id}>
+          {node}
+        </Fragment>
+      );
+      continue;
+    }
+    const isDragging = drag.id === id;
+    const isOver = drag.overId === id;
+    // Push offsets animate the slots apart so the drop gap is visible before
+    // release; the dragged section itself floats on the pointer instead.
+    const shift = drag.shifts && drag.shifts[id];
+    out.push(
+      <div
+        key={id}
+        data-section-id={id}
+        className="group relative"
+        style={{
+          transition: "transform 160ms ease",
+          transform: shift ? `translateY(${shift}px)` : undefined,
+        }}
+      >
+        <DragHandle label={SECTION_LABELS[id]} onPointerDown={(e) => drag.startDrag(id, e)} />
+        {isOver && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-0 right-0 h-0.5 rounded bg-[var(--spot)] ${
+              drag.overBefore ? "-top-px" : "-bottom-px"
+            }`}
+          />
+        )}
+        {isDragging ? (
+          // The section leaves the page entirely: the original stays as an
+          // invisible placeholder (layout and margins intact), while a
+          // portal ghost follows the pointer in
+          // fixed viewport coordinates. The sheet's overflow:hidden windows
+          // would otherwise clip the section the moment it crosses the
+          // paper edge. Tilted, scaled, shadowed, accent-ringed so the grab
+          // reads as physical.
+          <>
+            <div style={{ visibility: "hidden" }}>{node}</div>
+            {drag.rect &&
+              createPortal(
+                <div
+                  aria-hidden="true"
+                  className="print:hidden drag-ghost fixed z-[9999] cursor-grabbing"
+                  style={{
+                    left: drag.rect.left + drag.dx,
+                    top: drag.rect.top + drag.dy,
+                    width: drag.rect.width,
+                    transform: "scale(1.03) rotate(-0.5deg)",
+                    // Drag ghost: translucent and soft-cornered so it reads
+                    // as a held copy, not a sharp cut-out of the page. The
+                    // border is a washed-out accent tint, not a hard ring.
+                    opacity: 0.85,
+                    // The portal lives outside the template root, so --accent
+                    // needs a fallback or the whole declaration is dropped.
+                    border: "1px solid color-mix(in srgb, var(--accent, #475569) 40%, transparent)",
+                    boxShadow: "0 24px 48px -12px rgb(0 0 0 / 0.3)",
+                    borderRadius: 12,
+                    ...drag.rect.vars,
+                    fontFamily: drag.rect.fontFamily,
+                    background: drag.rect.bg || "var(--card, #fff)",
+                    padding: "8px 12px",
+                  }}
+                >
+                  {node}
+                </div>,
+                document.body
+              )}
+          </>
+        ) : (
+          node
+        )}
+      </div>
+    );
+  }
+  return out;
 }
 
 function SectionTitle({ children, className = "text-lg font-bold uppercase mb-4 border-b border-slate-200 pb-1", style = accentColor }) {
@@ -184,7 +294,7 @@ function CenteredHeader({ data, headerClass = "text-center mb-8 border-b-2 pb-6"
 }
 
 /* 1. Classic Serif */
-export function Classic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Classic({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const sections = {
     summary: hasSummary(data) && (
       <section className="mb-6">
@@ -226,13 +336,13 @@ export function Classic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
   return (
     <div className="tpl-root bg-white tpl-pad font-serif" style={tplRootStyle(accent)}>
       <CenteredHeader data={data} />
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
     </div>
   );
 }
 
 /* 2. Modern Sans */
-export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const modHeader = "text-base font-bold uppercase mb-3 pb-1 border-b-2";
   // The left column holds only Skills; the right column reorders.
@@ -292,7 +402,7 @@ export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER }) {
       <div className="flex">
         <div className="w-1/3 pr-6 border-r border-slate-200 mb-8">
           {hasSkills(data) && (
-            <section>
+            <section className="print:break-inside-avoid">
               <SectionTitle className={modHeader} style={{ ...accentColor, borderBottomColor: "var(--accent)" }}>
                 Skills
               </SectionTitle>
@@ -308,7 +418,7 @@ export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER }) {
           )}
         </div>
         <div className="w-2/3 pl-6">
-          {orderedSections(order, rightSections)}
+          {orderedSections(order, rightSections, drag)}
         </div>
       </div>
     </div>
@@ -316,14 +426,14 @@ export function Modern({ data, accent, order = DEFAULT_SECTION_ORDER }) {
 }
 
 /* 3. Dark Sidebar */
-export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER }) {
+export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const asideSections = {
     summary: hasSummary(data) && (
       <div className={`text-sm mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
     ),
     skills: hasSkills(data) && (
-      <section>
+      <section className="print:break-inside-avoid">
         <h2 className="text-lg font-bold uppercase mb-4 border-b border-white/30 pb-1">Skills</h2>
         <div className="space-y-1.5">
           {data.skills.map((s, i) => (
@@ -378,17 +488,17 @@ export function DarkSidebar({ data, accent, margin = 96, pageW = 794, asideLabel
             ))}
           </div>
         )}
-        {orderedSections(order, asideSections)}
+        {orderedSections(order, asideSections, drag)}
       </aside>
       <div className="margin-region w-2/3 bg-white" style={{ padding: margin }}>
-        {orderedSections(order, mainSections)}
+        {orderedSections(order, mainSections, drag)}
       </div>
     </div>
   );
 }
 
 /* 4. Minimalist */
-export function Minimalist({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Minimalist({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const minHeader = "text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4";
   const sections = {
@@ -469,7 +579,7 @@ export function Minimalist({ data, accent, order = DEFAULT_SECTION_ORDER }) {
           </div>
         )}
       </header>
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
 
 
 
@@ -479,7 +589,7 @@ export function Minimalist({ data, accent, order = DEFAULT_SECTION_ORDER }) {
 }
 
 /* 5. Executive */
-export function Executive({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Executive({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const execTitle = "text-lg font-bold uppercase mb-3 border-b border-slate-200 pb-1";
   const sections = {
         summary: hasSummary(data) && (
@@ -528,7 +638,7 @@ export function Executive({ data, accent, order = DEFAULT_SECTION_ORDER }) {
       style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-5" />
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
 
 
 
@@ -538,7 +648,7 @@ export function Executive({ data, accent, order = DEFAULT_SECTION_ORDER }) {
 }
 
 /* 6. Creative */
-export function Creative({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER }) {
+export function Creative({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const sections = {
           summary: hasSummary(data) && (
@@ -598,7 +708,7 @@ export function Creative({ data, accent, margin = 96, pageW = 794, order = DEFAU
         )}
       </header>
       <div className="margin-region" style={{ padding: margin }}>
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
 
 
 
@@ -609,7 +719,7 @@ export function Creative({ data, accent, margin = 96, pageW = 794, order = DEFAU
 }
 
 /* 7. Tech / Dev */
-export function Tech({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER }) {
+export function Tech({ data, accent, margin = 96, pageW = 794, order = DEFAULT_SECTION_ORDER, drag = null }) {
   // Full-bleed dark ground: the text column is the page width, so the cap
   // never binds at the shipped presets and the inset is the margin itself.
   const inset = bandTextInset(margin, pageW);
@@ -710,7 +820,7 @@ export function Tech({ data, accent, margin = 96, pageW = 794, order = DEFAULT_S
         )}
       </header>
       <div className="margin-region" style={{ padding: inset }}>
-        {orderedSections(order, sections)}
+        {orderedSections(order, sections, drag)}
 
 
 
@@ -720,7 +830,7 @@ export function Tech({ data, accent, margin = 96, pageW = 794, order = DEFAULT_S
 }
 
 /* 8. Academic */
-export function Academic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Academic({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const sections = {
         summary: hasSummary(data) && (
@@ -801,7 +911,7 @@ export function Academic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
           </div>
         )}
       </header>
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
 
 
 
@@ -811,7 +921,7 @@ export function Academic({ data, accent, order = DEFAULT_SECTION_ORDER }) {
 }
 
 /* 9. Compact */
-export function Compact({ data, accent, order = DEFAULT_SECTION_ORDER }) {
+export function Compact({ data, accent, order = DEFAULT_SECTION_ORDER, drag = null }) {
   const compTitle = "text-base font-bold uppercase mb-2 pb-1 border-b border-slate-200";
   const sections = {
         summary: hasSummary(data) && (
@@ -885,7 +995,7 @@ export function Compact({ data, accent, order = DEFAULT_SECTION_ORDER }) {
       style={tplRootStyle(accent)}
     >
       <CenteredHeader data={data} headerClass="text-center mb-6 border-b-2 pb-4" />
-      {orderedSections(order, sections)}
+      {orderedSections(order, sections, drag)}
 
 
 
@@ -895,14 +1005,14 @@ export function Compact({ data, accent, order = DEFAULT_SECTION_ORDER }) {
 }
 
 /* 10. 50/50 Split */
-export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER }) {
+export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Resume sidebar", order = DEFAULT_SECTION_ORDER, drag = null }) {
   const contacts = contactItems(data);
   const asideSections = {
           summary: hasSummary(data) && (
         <div className={`text-sm text-white/90 mb-8 leading-relaxed ${summaryMeasure}`}>{data.summary}</div>
           ),
           skills: hasSkills(data) && (
-        <section>
+        <section className="print:break-inside-avoid">
           <h2 className="text-lg font-bold uppercase mb-4 border-b border-slate-200 pb-1">Skills</h2>
           <div className="space-y-1.5">
             {data.skills.map((s, i) => (
@@ -955,10 +1065,10 @@ export function Split({ data, accent, margin = 96, pageW = 794, asideLabel = "Re
         )}
 
 
-        {orderedSections(order, asideSections)}
+        {orderedSections(order, asideSections, drag)}
       </aside>
       <div className="margin-region w-1/2 bg-white" style={{ padding: margin }}>
-        {orderedSections(order, mainSections)}
+        {orderedSections(order, mainSections, drag)}
 
 
       </div>

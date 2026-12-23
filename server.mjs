@@ -80,6 +80,19 @@ const HEARTBEAT = `<script>
     if (navigator.sendBeacon) navigator.sendBeacon("/__bye");
     else fetch("/__bye", { method: "POST", keepalive: true }).catch(function () {});
   });
+  // A tab left open across a rebuild would otherwise run stale code forever
+  // (and keep the server alive with its pings). Poll the build stamp and
+  // refresh once when the served app changes.
+  var lastV = null;
+  setInterval(function () {
+    fetch("/__version", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (lastV === null) lastV = j.v;
+        else if (j.v !== lastV) location.reload();
+      })
+      .catch(function () {});
+  }, 30000);
 })();
 </script>`;
 
@@ -115,6 +128,13 @@ function handler(req, res) {
     lastPing = Date.now();
     if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null; }
     res.writeHead(204).end();
+    return;
+  }
+  if (url.pathname === "/__version") {
+    let v = 0;
+    try { v = statSync(join(dist, "index.html")).mtimeMs; } catch {}
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ v }));
     return;
   }
   if (url.pathname === "/__bye") {
@@ -157,6 +177,11 @@ function listen(port) {
 
 await ensureBuilt();
 const port = await listen(4173);
+if (port !== 4173) {
+  console.log(`\nWarning: port 4173 is already in use — another Resume Builder instance is running.`);
+  console.log(`This server is on ${port}. Open that URL, or close the other instance; otherwise`);
+  console.log(`your browser tab pings the wrong server and neither stops when you close it.`);
+}
 const url = `http://127.0.0.1:${port}/`;
 console.log(`\nResume Builder is running at ${url}`);
 console.log("Close the browser tab to stop it, or press Ctrl+C here.");

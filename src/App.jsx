@@ -113,7 +113,9 @@ export default function App() {
     addToList,
     removeFromList,
     moveInList,
+    reorderList,
     moveSection,
+    reorderSections,
     setSetting,
     chooseTemplate,
     switchTo,
@@ -432,6 +434,7 @@ export default function App() {
               paper={paper}
               marginGrid={marginGrid}
               order={sectionOrder}
+              onReorderSections={reorderSections}
             />
           </div>
         </div>
@@ -534,8 +537,10 @@ export default function App() {
           addToList={addToList}
           removeFromList={removeFromList}
           moveInList={moveInList}
+          reorderList={reorderList}
           sectionOrder={sectionOrder}
           onMoveSection={moveSection}
+          onReorderSections={reorderSections}
           paper={paper}
           onPaper={(v) => setSetting("paper", v)}
           margin={margin}

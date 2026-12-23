@@ -62,15 +62,15 @@ export function IconButton({ label, onClick, icon, danger = false }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      // 36px visual box; a 2px transparent ring (before pseudo) widens the
-      // hit area to 40px without touching the glyph or the 4px row gaps (F8).
-      className={`relative inline-flex items-center justify-center w-9 h-9 rounded-md cursor-pointer transition duration-200 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)] ${
+      // 28px visual box; a 4px transparent ring (before pseudo) widens the
+      // hit area to 36px without touching the glyph or the row gaps.
+      className={`relative inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer transition duration-200 before:absolute before:-inset-1 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)] ${
         danger
           ? "text-[var(--danger)] hover:bg-[rgba(220,38,38,0.08)]"
           : "text-[var(--ink-soft)] hover:bg-[var(--desk)] hover:text-[var(--ink)]"
       }`}
     >
-      <Icon path={ICONS[icon]} />
+      <Icon path={ICONS[icon]} className="w-3.5 h-3.5" />
     </button>
   );
 }
@@ -123,21 +123,69 @@ export function ListField({ id, listKey, i, field, label, ariaLabel, placeholder
   );
 }
 
-// Shared Employment/Education card shell: header row (title + move/remove
-// actions), then the `grid` field block, then `trailing` (bullets textarea
-// or detail input) outside the grid.
-export function EntryCard({ title, upLabel, downLabel, removeLabel, onUp, onDown, onRemove, grid, trailing }) {
+// Six-dot drag grip: the pointer grab target for list reordering. It is a
+// button for a real accessible name, but drags are pointer-driven (the
+// arrow buttons beside it stay the keyboard path). touch-action: none
+// (via .drag-handle) keeps a touch drag from scrolling the panel.
+export function DragGrip({ label, onPointerDown }) {
   return (
-    <div className="border border-[var(--hairline)] rounded-md p-3 space-y-2 bg-white">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-soft)]">{title}</span>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onPointerDown={onPointerDown}
+      className="drag-handle shrink-0 inline-flex items-center justify-center w-6 h-9 rounded text-[var(--ink-soft)] hover:text-[var(--ink)] hover:bg-[var(--desk)] cursor-grab active:cursor-grabbing transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)]"
+    >
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+        <circle cx="3" cy="3" r="1.4" />
+        <circle cx="7" cy="3" r="1.4" />
+        <circle cx="3" cy="8" r="1.4" />
+        <circle cx="7" cy="8" r="1.4" />
+        <circle cx="3" cy="13" r="1.4" />
+        <circle cx="7" cy="13" r="1.4" />
+      </svg>
+    </button>
+  );
+}
+
+// Drop line shown on the target slot while a drag hovers it.
+export function DropLine({ before }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute left-0 right-0 h-0.5 rounded bg-[var(--spot)] ${before ? "-top-px" : "-bottom-px"}`}
+    />
+  );
+}
+
+// Shared card shell for every repeatable editor entry (skills,
+// employment, education): header row (drag grip + title + move/remove
+// actions), then the `grid` field block, then `trailing` (bullets
+// textarea, detail input, or the skills items field) outside the grid.
+// `cols` is the grid's column count (skills use one full-width field).
+// `drag`, when given, is { drag, startDrag } from useListDrag for this
+// card's index.
+export function EntryCard({ title, upLabel, downLabel, removeLabel, onUp, onDown, onRemove, grid, trailing, drag, cols = 2 }) {
+  const { drag: dragState, startDrag, index, style, isTarget } = drag || {};
+  return (
+    <div
+      data-drag-slot={drag ? "" : undefined}
+      className="relative border border-[var(--hairline)] rounded-md p-2.5 space-y-1.5 bg-white"
+      style={style}
+    >
+      {isTarget && <DropLine before={dragState.before} />}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          {drag && <DragGrip label={`Drag to reorder ${title.toLowerCase()}`} onPointerDown={(e) => startDrag(index, e)} />}
+          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-soft)]">{title}</span>
+        </div>
         <div className="flex gap-1">
           <IconButton label={upLabel} icon="up" onClick={onUp} />
           <IconButton label={downLabel} icon="down" onClick={onDown} />
           <IconButton label={removeLabel} icon="x" danger onClick={onRemove} />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">{grid}</div>
+      <div className={`grid gap-1.5 ${cols === 1 ? "grid-cols-1" : "grid-cols-2"}`}>{grid}</div>
       {trailing}
     </div>
   );

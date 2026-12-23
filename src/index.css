@@ -38,6 +38,15 @@ body {
   color: var(--card);
 }
 
+/* Section drag handle (screen only): a non-text grab target. touch-action
+   keeps touch drags from scrolling the page, user-select keeps a drag from
+   selecting the résumé text underneath. */
+.drag-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Template page roots fill the paper frame instead of hardcoding A4:
    Preview sets the frame width per paper and --page-h per paper. */
 .tpl-root {
@@ -99,11 +108,32 @@ body {
 .paginated .tpl-pad {
   padding: 0;
 }
+/* Two-column templates paginate per column: each sheet renders the template
+   twice, once per zone window, with the other column removed. The flex root's
+   first child is the sidebar, second the main column; the main window shifts
+   the main column right by the sidebar's measured share (--aside-w) so it
+   keeps its true position. */
+/* The root's own white ground would paint over the bleed field where the
+   hidden column used to sit; each column carries its own background. */
+#resume-page .zone-aside .tpl-root,
+#resume-page .zone-main .tpl-root {
+  background-color: transparent;
+}
+.zone-aside .tpl-root > *:nth-child(2) {
+  display: none;
+}
+.zone-main .tpl-root > *:nth-child(1) {
+  display: none;
+}
+.zone-main .tpl-root > *:nth-child(2) {
+  margin-left: var(--aside-w, 33.3333%);
+}
 
 /* Arbitrary font sizes bypass theme vars, so scale them explicitly. */
 #resume-page .text-\[13px\],
 .tpl-thumb .text-\[13px\],
-.page-sheet .text-\[13px\] {
+.page-sheet .text-\[13px\],
+.drag-ghost .text-\[13px\] {
   font-size: calc(13px * var(--ts));
 }
 

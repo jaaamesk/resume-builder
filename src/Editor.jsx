@@ -19,8 +19,10 @@ export default function Editor({
   addToList,
   removeFromList,
   moveInList,
+  reorderList,
   sectionOrder,
   onMoveSection,
+  onReorderSections,
   paper,
   onPaper,
   margin,
@@ -65,13 +67,21 @@ export default function Editor({
         {!hasContent(resume) && <GetStartedSection onLoadSample={onLoadSample} />}
         <PersonalSection resume={resume} setField={setField} />
         <SummarySection resume={resume} setField={setField} />
-        <SkillsSection resume={resume} updateList={updateList} addToList={addToList} removeFromList={removeFromList} />
+        <SkillsSection
+          resume={resume}
+          updateList={updateList}
+          addToList={addToList}
+          removeFromList={removeFromList}
+          moveInList={moveInList}
+          reorderList={reorderList}
+        />
         <EmploymentSection
           resume={resume}
           updateList={updateList}
           addToList={addToList}
           removeFromList={removeFromList}
           moveInList={moveInList}
+          reorderList={reorderList}
         />
         <EducationSection
           resume={resume}
@@ -79,8 +89,9 @@ export default function Editor({
           addToList={addToList}
           removeFromList={removeFromList}
           moveInList={moveInList}
+          reorderList={reorderList}
         />
-        <SectionOrderSection sectionOrder={sectionOrder} onMoveSection={onMoveSection} />
+        <SectionOrderSection sectionOrder={sectionOrder} onMoveSection={onMoveSection} onReorderSections={onReorderSections} />
         <PageSection
           paper={paper}
           onPaper={onPaper}

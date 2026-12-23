@@ -87,7 +87,39 @@ export function useResumeActions(store, setStore, { openConfirm, destructiveSet,
       (s) => mapResume(s, resumeId, (r) => ({ data: swap(r.data) }))
     );
   };
+  // Drag-drop reorder: move the item at `from` to immediately before (or
+  // after) the item at `target`. Like moveInList, a move reorders real
+  // content, so it goes through the destructive-set path ("Moved — Undo").
+  const reorderList = (listKey, from, target, before) => {
+    const prev = active.data[listKey];
+    if (from === target || from < 0 || target < 0 || from >= prev.length || target >= prev.length) return;
+    const copy = [...prev];
+    const [item] = copy.splice(from, 1);
+    // After removal the target element sits one slot earlier when the
+    // dragged item came from above it.
+    const at = target - (from < target ? 1 : 0);
+    copy.splice(before ? at : at + 1, 0, item);
+    const resumeId = active.id;
+    destructiveSet(
+      "Moved",
+      (s) => mapResume(s, resumeId, (r) => ({ data: { ...r.data, [listKey]: copy } })),
+      (s) => mapResume(s, resumeId, (r) => ({ data: { ...r.data, [listKey]: prev } }))
+    );
+  };
   const setSetting = (k, v) => updateActive((r) => ({ [k]: v }));
+
+  // Drag-to-reorder on the preview: move `draggedId` so it lands immediately
+  // before (or after) `targetId` in the full order list. Zones in column
+  // templates filter the order themselves, so a single flat list is enough.
+  const reorderSections = (draggedId, targetId, before) => {
+    if (draggedId === targetId) return;
+    const order = active.sectionOrder || DEFAULT_SECTION_ORDER;
+    const rest = order.filter((id) => id !== draggedId);
+    const at = rest.indexOf(targetId);
+    if (at < 0) return;
+    const pos = before ? at : at + 1;
+    setSetting("sectionOrder", [...rest.slice(0, pos), draggedId, ...rest.slice(pos)]);
+  };
 
   // Section order is a layout preference, not content: immediate, no
   // confirm or undo (like template and margin changes).
@@ -228,7 +260,9 @@ export function useResumeActions(store, setStore, { openConfirm, destructiveSet,
     addToList,
     removeFromList,
     moveInList,
+    reorderList,
     moveSection,
+    reorderSections,
     setSetting,
     chooseTemplate,
     switchTo,

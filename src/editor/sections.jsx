@@ -1,6 +1,10 @@
 import { useRef } from "react";
+import { SECTION_LABELS } from "../data.js";
+import { dragIsTarget, dragSlotStyle, useListDrag } from "../hooks/useListDrag.js";
 import {
   AddButton,
+  DragGrip,
+  DropLine,
   EntryCard,
   Field,
   IconButton,
@@ -12,6 +16,15 @@ import {
   selectClass,
   textareaClass,
 } from "./fields.jsx";
+
+// EntryCard's drag descriptor for one slot.
+const dragFor = (drag, startDrag, i) => ({
+  drag,
+  startDrag,
+  index: i,
+  style: dragSlotStyle(drag, i),
+  isTarget: dragIsTarget(drag, i),
+});
 
 export function GetStartedSection({ onLoadSample }) {
   return (
@@ -59,51 +72,68 @@ export function SummarySection({ resume, setField }) {
   );
 }
 
-export function SkillsSection({ resume, updateList, addToList, removeFromList }) {
+export function SkillsSection({ resume, updateList, addToList, removeFromList, moveInList, reorderList }) {
+  const { drag, startDrag } = useListDrag((from, target, before) => reorderList("skills", from, target, before));
   return (
     <Section title="Skills">
       {/* Repeated row labels and actions carry their row index in the
           accessible name (F7) — visible labels stay unindexed. "Remove
           skill N" already indexed the action; the two field labels join
           it so every name in the a11y tree is unique. */}
-      {resume.skills.map((s, i) => (
-        <div key={i} className="flex items-end gap-2">
-          <ListField
-            id={`skill-label-${i}`}
-            listKey="skills"
-            i={i}
-            field="label"
-            label="Category"
-            ariaLabel={`Category — Skill ${i + 1}`}
-            value={s.label}
-            updateList={updateList}
-            className="w-2/5"
+      <div data-drag-list className="space-y-2">
+        {resume.skills.map((s, i) => (
+          <EntryCard
+            key={i}
+            drag={dragFor(drag, startDrag, i)}
+            title={`Skill ${i + 1}`}
+            upLabel={`Move skill ${i + 1} up`}
+            downLabel={`Move skill ${i + 1} down`}
+            removeLabel={`Remove skill ${i + 1}`}
+            onUp={() => moveInList("skills", i, -1)}
+            onDown={() => moveInList("skills", i, 1)}
+            onRemove={() => removeFromList("skills", i)}
+            cols={1}
+            grid={
+              <ListField
+                id={`skill-label-${i}`}
+                listKey="skills"
+                i={i}
+                field="label"
+                label="Category"
+                ariaLabel={`Category — Skill ${i + 1}`}
+                value={s.label}
+                updateList={updateList}
+              />
+            }
+            trailing={
+              <ListField
+                id={`skill-items-${i}`}
+                listKey="skills"
+                i={i}
+                field="items"
+                label="Skills (comma separated)"
+                ariaLabel={`Skills (comma separated) — Skill ${i + 1}`}
+                value={s.items}
+                updateList={updateList}
+              />
+            }
           />
-          <ListField
-            id={`skill-items-${i}`}
-            listKey="skills"
-            i={i}
-            field="items"
-            label="Skills (comma separated)"
-            ariaLabel={`Skills (comma separated) — Skill ${i + 1}`}
-            value={s.items}
-            updateList={updateList}
-            className="flex-1 min-w-0"
-          />
-          <IconButton label={`Remove skill ${i + 1}`} icon="x" danger onClick={() => removeFromList("skills", i)} />
-        </div>
-      ))}
+        ))}
+      </div>
       <AddButton label="Add skill" onClick={() => addToList("skills", { label: "", items: "" })} />
     </Section>
   );
 }
 
-export function EmploymentSection({ resume, updateList, addToList, removeFromList, moveInList }) {
+export function EmploymentSection({ resume, updateList, addToList, removeFromList, moveInList, reorderList }) {
+  const { drag, startDrag } = useListDrag((from, target, before) => reorderList("experience", from, target, before));
   return (
     <Section title="Employment">
+      <div data-drag-list className="space-y-2">
       {resume.experience.map((job, i) => (
         <EntryCard
           key={i}
+          drag={dragFor(drag, startDrag, i)}
           title={`Position ${i + 1}`}
           upLabel={`Move position ${i + 1} up`}
           downLabel={`Move position ${i + 1} down`}
@@ -134,6 +164,7 @@ export function EmploymentSection({ resume, updateList, addToList, removeFromLis
           }
         />
       ))}
+      </div>
       <AddButton
         label="Add position"
         onClick={() => addToList("experience", { title: "", company: "", start: "", end: "", bullets: [] })}
@@ -142,12 +173,15 @@ export function EmploymentSection({ resume, updateList, addToList, removeFromLis
   );
 }
 
-export function EducationSection({ resume, updateList, addToList, removeFromList, moveInList }) {
+export function EducationSection({ resume, updateList, addToList, removeFromList, moveInList, reorderList }) {
+  const { drag, startDrag } = useListDrag((from, target, before) => reorderList("education", from, target, before));
   return (
     <Section title="Education">
+      <div data-drag-list className="space-y-2">
       {resume.education.map((edu, i) => (
         <EntryCard
           key={i}
+          drag={dragFor(drag, startDrag, i)}
           title={`Entry ${i + 1}`}
           upLabel={`Move education ${i + 1} up`}
           downLabel={`Move education ${i + 1} down`}
@@ -169,6 +203,7 @@ export function EducationSection({ resume, updateList, addToList, removeFromList
           }
         />
       ))}
+      </div>
       <AddButton
         label="Add education"
         onClick={() => addToList("education", { school: "", degree: "", field: "", start: "", end: "", detail: "" })}
@@ -177,28 +212,28 @@ export function EducationSection({ resume, updateList, addToList, removeFromList
   );
 }
 
-const SECTION_LABELS = {
-  summary: "Summary",
-  skills: "Skills",
-  experience: "Employment",
-  education: "Education",
-};
-
-export function SectionOrderSection({ sectionOrder, onMoveSection }) {
+export function SectionOrderSection({ sectionOrder, onMoveSection, onReorderSections }) {
+  const { drag, startDrag } = useListDrag((from, target, before) =>
+    onReorderSections(sectionOrder[from], sectionOrder[target], before)
+  );
   return (
     <Section title="Section order">
       {/* A layout preference, not content: moves are immediate (no confirm
           or undo, like template/margin changes). On two-column templates
           each section reorders within its own column. */}
-      {sectionOrder.map((id, i) => (
-        <div key={id} className="flex items-center justify-between gap-2">
-          <span className="text-sm text-[var(--ink)]">{SECTION_LABELS[id]}</span>
-          <div className="flex gap-1">
-            <IconButton label={`Move ${SECTION_LABELS[id]} up`} icon="up" onClick={() => onMoveSection(id, -1)} />
-            <IconButton label={`Move ${SECTION_LABELS[id]} down`} icon="down" onClick={() => onMoveSection(id, 1)} />
+      <div data-drag-list className="space-y-2">
+        {sectionOrder.map((id, i) => (
+          <div key={id} data-drag-slot className="relative flex items-center gap-1" style={dragSlotStyle(drag, i)}>
+            {dragIsTarget(drag, i) && <DropLine before={drag.before} />}
+            <DragGrip label={`Drag to reorder ${SECTION_LABELS[id]}`} onPointerDown={(e) => startDrag(i, e)} />
+            <span className="flex-1 text-sm text-[var(--ink)]">{SECTION_LABELS[id]}</span>
+            <div className="flex gap-1">
+              <IconButton label={`Move ${SECTION_LABELS[id]} up`} icon="up" onClick={() => onMoveSection(id, -1)} />
+              <IconButton label={`Move ${SECTION_LABELS[id]} down`} icon="down" onClick={() => onMoveSection(id, 1)} />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
       <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
         Sections appear on the page in this order. Two-column templates reorder
         each section within its own column.

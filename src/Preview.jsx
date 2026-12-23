@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_SECTION_ORDER, hasContent, sampleResume } from "./data.js";
+import { useSectionDrag } from "./hooks/useSectionDrag.js";
 import {
   Classic,
   Modern,
@@ -31,8 +32,10 @@ export const TEMPLATES = [
   { id: "academic", name: "Academic", desc: "LaTeX style, great for publications", Component: Academic, group: "one" },
   { id: "compact", name: "Compact", desc: "Squeezes maximum data onto one page", Component: Compact, group: "one" },
   { id: "modern", name: "Modern Sans", desc: "Clean lines, bold headers, two-column flow", Component: Modern, group: "two" },
-  { id: "dark", name: "Dark Sidebar", desc: "Eye-catching colored sidebar for skills", Component: DarkSidebar, bleed: true, group: "two" },
-  { id: "split", name: "50/50 Split", desc: "Perfectly balanced two-column design", Component: Split, bleed: true, group: "two" },
+  // columns: the flex root's first child is the sidebar, second the main
+  // column, and each paginates on its own breaks (see the bleed branch).
+  { id: "dark", name: "Dark Sidebar", desc: "Eye-catching colored sidebar for skills", Component: DarkSidebar, bleed: true, columns: true, group: "two" },
+  { id: "split", name: "50/50 Split", desc: "Perfectly balanced two-column design", Component: Split, bleed: true, columns: true, group: "two" },
   { id: "creative", name: "Creative", desc: "Bold colors, unique header structure", Component: Creative, bleed: true, group: "distinctive" },
   { id: "tech", name: "Tech / Dev", desc: "Monospaced fonts, dark accents", Component: Tech, bleed: true, group: "distinctive" },
 ];
@@ -80,9 +83,14 @@ const PAGE_GAP = 28;
 // edges. The measuring flow lives inside the fit-scaled wrap, so every rect
 // delta is fit-scaled; multiplying by 1/fit puts them back in unscaled sheet
 // space before they meet usable heights (same correction RegionGuides makes).
-function computeBreaks(flow, usableFor, fit) {
+// `zone` (optional) restricts the walk to one column of a two-column
+// template: only leaves and avoids whose horizontal centre falls in
+// [zone.left, zone.right) count, so each column gets breaks that keep its
+// own blocks whole instead of one shared break slicing the other column.
+function computeBreaks(flow, usableFor, fit, zone = null) {
   const flowRect = flow.getBoundingClientRect();
   const s = 1 / fit;
+  const inZone = (r) => !zone || (((r.left + r.right) / 2 - flowRect.left) * s >= zone.left && ((r.left + r.right) / 2 - flowRect.left) * s < zone.right);
   // The template root carries a min-height for the sheet, and bleed roots are
   // flex rows whose columns stretch to that min-height even when empty, so
   // block heights overstate the content. The content ends at the last leaf
@@ -92,28 +100,59 @@ function computeBreaks(flow, usableFor, fit) {
   flow.querySelectorAll("*").forEach((el) => {
     if (el.children.length || !el.textContent.trim()) return;
     const r = el.getBoundingClientRect();
-    if (r.height <= 0) return;
+    if (r.height <= 0 || !inZone(r)) return;
     contentEnd = Math.max(contentEnd, (r.bottom - flowRect.top) * s);
   });
   const flowEnd = Math.max(contentEnd, 1);
+  // Section headings are implicit avoids so a sheet seam never leaves a sliced
+  // title stranded at a page edge. Paragraphs and list items are deliberately
+  // NOT avoids: in dense multi-column layouts they tile the column completely,
+  // and forbidding every cut inside them forces the break walk to bounce back
+  // through the other column. Blocks nested inside a larger keep-whole unit are
+  // dropped by the containment filter below.
+  const HEADING_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6"]);
   const avoids = [];
   flow.querySelectorAll("*").forEach((el) => {
-    if (!el.classList.contains("print:break-inside-avoid")) return;
+    if (!HEADING_TAGS.has(el.tagName) && !el.classList.contains("print:break-inside-avoid")) return;
     const r = el.getBoundingClientRect();
-    if (r.height <= 0) return;
-    const item = { top: (r.top - flowRect.top) * s, height: r.height * s };
-    const prev = avoids[avoids.length - 1];
-    // An avoid nested inside another avoid is already kept whole by the outer.
-    if (prev && item.top < prev.top + prev.height) return;
-    avoids.push(item);
+    if (r.height <= 0 || !inZone(r)) return;
+    avoids.push({
+      top: (r.top - flowRect.top) * s,
+      height: r.height * s,
+      left: (r.left - flowRect.left) * s,
+      right: (r.right - flowRect.left) * s,
+      heading: HEADING_TAGS.has(el.tagName),
+    });
   });
+  // Sort by vertical position: DOM order is not vertical order in multi-column
+  // layouts (the sidebar column comes first in the DOM but can sit lower on the
+  // page). Then drop an avoid fully contained in an earlier kept avoid of the
+  // same column — the outer one already keeps it whole. Side-by-side columns
+  // overlap vertically without being nested, so containment only counts when
+  // the two also overlap horizontally.
+  avoids.sort((a, b) => a.top - b.top);
+  const kept = [];
+  for (const item of avoids) {
+    const nested = kept.some(
+      (p) =>
+        item.top >= p.top &&
+        item.top + item.height <= p.top + p.height &&
+        item.left < p.right &&
+        p.left < item.right
+    );
+    if (!nested) kept.push(item);
+  }
+  const headings = kept.filter((k) => k.heading);
 
   const segments = [];
   let cursor = 0;
-  for (const item of avoids) {
+  for (const item of kept) {
     if (item.top > cursor) segments.push({ top: cursor, height: item.top - cursor, avoid: false });
     segments.push({ top: item.top, height: item.height, avoid: true });
-    cursor = item.top + item.height;
+    // Never rewind: side-by-side columns mean a later avoid can start above an
+    // earlier one's bottom, so the trailing gap must begin at the lowest point
+    // any avoid reaches, not at the last one visited.
+    cursor = Math.max(cursor, item.top + item.height);
   }
   if (cursor < flowEnd) {
     segments.push({ top: cursor, height: flowEnd - cursor, avoid: false });
@@ -127,7 +166,26 @@ function computeBreaks(flow, usableFor, fit) {
     // avoid taller than one sheet), so cut repeatedly until it fits.
     while (seg.top + seg.height > pageTop + usableFor(sheet)) {
       const usable = usableFor(sheet);
-      const next = seg.avoid && seg.height <= usable && seg.top > pageTop ? seg.top : pageTop + usable;
+      let next;
+      if (seg.avoid && seg.height <= usable && seg.top > pageTop) {
+        next = seg.top;
+        // Moving a whole block to the next page must not slice a section title
+        // sitting at the same height in the other column: pull the cut back above
+        // any heading it would catch, and repeat until stable. Headings only —
+        // large blocks slicing across pages is normal resume behavior.
+        let moved = true;
+        while (moved) {
+          moved = false;
+          for (const h of headings) {
+            if (h.top > pageTop && h.top < next && next < h.top + h.height) {
+              next = h.top;
+              moved = true;
+            }
+          }
+        }
+      } else {
+        next = pageTop + usable;
+      }
       if (next <= pageTop) break; // safety: never spin on a zero-height sheet
       pageTop = next;
       sheet += 1;
@@ -234,11 +292,32 @@ export default function Preview({
   paper = "a4",
   marginGrid = false,
   order = DEFAULT_SECTION_ORDER,
+  onReorderSections,
 }) {
   const containerRef = useRef(null);
   const measureRef = useRef(null);
   const [fit, setFit] = useState(1);
+  // Single-flow templates: a breaks array. Column templates: { aside, main }
+  // — one breaks array per column, each walking only that column's content.
   const [breaks, setBreaks] = useState(null);
+  const [colFrac, setColFrac] = useState(1 / 3); // sidebar width / page width
+  // Drag-to-reorder: every sheet receives the drag descriptor (slot capture
+  // is scoped to the dragged section's sheet and column, so later sheets
+  // and both zones of column templates drag independently). The editor's
+  // arrow controls remain the accessible path.
+  const { drag, startDrag } = useSectionDrag({ onReorder: onReorderSections });
+  // Always an object for the first sheet so the grip handles render even
+  // when no drag is in progress; the id/over fields stay null until then.
+  const dragApi = {
+    id: drag ? drag.id : null,
+    overId: drag ? drag.overId : null,
+    overBefore: drag ? drag.overBefore : false,
+    dx: drag ? drag.dx : 0,
+    dy: drag ? drag.dy : 0,
+    rect: drag ? drag.rect : null,
+    shifts: drag ? drag.shifts : {},
+    startDrag,
+  };
   // Screen-only duplicate-flow hiding (see the sheet comments below): the
   // print pass must see the printable DOM exactly as it always did, so the
   // attribute is stripped synchronously on beforeprint and restored on
@@ -304,9 +383,32 @@ export default function Preview({
       // print. Keep the screen-measured breaks when the flow has no box.
       const box = flow.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) return;
+      if (tplDef.columns) {
+        // Column boundary: the right edge of the flex root's first child
+        // (the sidebar) in unscaled flow coordinates.
+        const first = flow.querySelector(".tpl-root")?.children[0];
+        if (!first) return;
+        const boundary = (first.getBoundingClientRect().right - box.left) / fit;
+        const next = {
+          aside: computeBreaks(flow, usableFor, fit, { left: 0, right: boundary }),
+          main: computeBreaks(flow, usableFor, fit, { left: boundary, right: Infinity }),
+        };
+        setColFrac(boundary / page.w);
+        setBreaks((prev) =>
+          prev &&
+          !Array.isArray(prev) &&
+          prev.aside.length === next.aside.length &&
+          prev.aside.every((v, i) => v === next.aside[i]) &&
+          prev.main.length === next.main.length &&
+          prev.main.every((v, i) => v === next.main[i])
+            ? prev
+            : next
+        );
+        return;
+      }
       const next = computeBreaks(flow, usableFor, fit);
       setBreaks((prev) =>
-        prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next
+        prev && Array.isArray(prev) && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next
       );
     };
     run();
@@ -317,9 +419,16 @@ export default function Preview({
 
   const Template = tplDef.Component;
 
+  // The breaks state can still hold the previous template's shape on the
+  // first render after a switch (the measuring effect replaces it before
+  // paint, but only if this render survives). Gate on shape, not on the
+  // template, so a switch never dereferences the wrong form.
+  const colBreaks = tplDef.columns && breaks && !Array.isArray(breaks) ? breaks : null;
+  const arrBreaks = !tplDef.columns && Array.isArray(breaks) ? breaks : null;
   // One card per printed page; until measurement lands, a single full page.
-  const starts = breaks ? breaks.slice(0, -1) : [0];
-  const cards = starts.length;
+  // Column templates card on the longer column's page count.
+  const starts = arrBreaks ? arrBreaks.slice(0, -1) : [0];
+  const cards = colBreaks ? Math.max(colBreaks.aside.length - 1, colBreaks.main.length - 1) : starts.length;
   const totalH = cards * page.h + (cards - 1) * PAGE_GAP;
 
   // --page-margin needs an explicit px unit: React never appends units
@@ -363,15 +472,51 @@ export default function Preview({
               style={{ width: page.w, ...pageVars }}
             >
               {bleed
-                ? starts.map((start, k) => {
+                ? (tplDef.columns ? Array.from({ length: cards }, (_, k) => k) : starts).map((start, k) => {
                     // Page 1's top band is the bleeding field itself (header,
                     // sidebar, and ground reach the paper edge, and the
                     // template's own text padding is the visual top band);
                     // every later sheet bands its top like any other page.
                     const bandTop = k === 0 ? 0 : margin;
-                    const segH = breaks
-                      ? Math.min(page.h - bandTop - margin, breaks[k + 1] - start)
-                      : page.h - bandTop - margin;
+                    // Column templates window each column separately: the
+                    // aside and main flows advance on their own breaks, so a
+                    // sidebar break never slices the main column (and vice
+                    // versa). Each window renders the full template with the
+                    // other column display:none'd by the .zone-* rules in
+                    // index.css, keeping the shown column at its true width.
+                    const zoneWindow = (zone, zoneBreaks) => {
+                      if (zoneBreaks && k >= zoneBreaks.length - 1) return null;
+                      const zStart = zoneBreaks ? zoneBreaks[k] : 0;
+                      const zSegH = zoneBreaks
+                        ? Math.min(page.h - bandTop - margin, zoneBreaks[k + 1] - zStart)
+                        : page.h - bandTop - margin;
+                      return (
+                        <div
+                          className={`page-clip zone-${zone} absolute overflow-hidden`}
+                          aria-hidden={k > 0 || undefined}
+                          data-dup={k > 0 ? "" : undefined}
+                          style={{
+                            left: 0,
+                            top: bandTop,
+                            width: page.w,
+                            height: zSegH,
+                            ...(zone === "main" ? { "--aside-w": `${colFrac * 100}%` } : null),
+                          }}
+                        >
+                          <div style={{ position: "absolute", left: 0, top: -zStart, width: page.w }}>
+                            <Template
+                              data={data}
+                              accent={accent}
+                              margin={margin}
+                              pageW={page.w}
+                              order={order}
+                              drag={dragApi}
+                              asideLabel={`Resume sidebar, page ${k + 1}`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    };
                     return (
                       <div key={k} className="relative">
                         <div
@@ -385,23 +530,38 @@ export default function Preview({
                               meet the resume once. The beforeprint/afterprint
                               pair strips and restores the attribute around the
                               print pass, keeping the printable DOM untouched. */}
-                          <div
-                            className="page-clip absolute overflow-hidden"
-                            aria-hidden={k > 0 || undefined}
-                            data-dup={k > 0 ? "" : undefined}
-                            style={{ left: 0, top: bandTop, width: page.w, height: segH }}
-                          >
-                            <div style={{ position: "absolute", left: 0, top: -start, width: page.w }}>
-                              <Template
-                                data={data}
-                                accent={accent}
-                                margin={margin}
-                                pageW={page.w}
-                                order={order}
-                                asideLabel={`Resume sidebar, page ${k + 1}`}
-                              />
+                          {tplDef.columns ? (
+                            <>
+                              {zoneWindow("aside", colBreaks ? colBreaks.aside : null)}
+                              {zoneWindow("main", colBreaks ? colBreaks.main : null)}
+                            </>
+                          ) : (
+                            <div
+                              className="page-clip absolute overflow-hidden"
+                              aria-hidden={k > 0 || undefined}
+                              data-dup={k > 0 ? "" : undefined}
+                              style={{
+                                left: 0,
+                                top: bandTop,
+                                width: page.w,
+                                height: arrBreaks
+                                  ? Math.min(page.h - bandTop - margin, arrBreaks[k + 1] - start)
+                                  : page.h - bandTop - margin,
+                              }}
+                            >
+                              <div style={{ position: "absolute", left: 0, top: -start, width: page.w }}>
+                                <Template
+                                  data={data}
+                                  accent={accent}
+                                  margin={margin}
+                                  pageW={page.w}
+                                  order={order}
+                                  drag={dragApi}
+                                  asideLabel={`Resume sidebar, page ${k + 1}`}
+                                />
+                              </div>
                             </div>
-                          </div>
+                          )}
                           {isEmpty && k === 0 && (
                             <div
                               aria-hidden="true"
@@ -430,7 +590,7 @@ export default function Preview({
                               templateId={templateId}
                               margin={margin}
                               paper={paper}
-                              breaksKey={breaks ? breaks.join(",") : ""}
+                              breaksKey={colBreaks ? `${colBreaks.aside.join(",")}|${colBreaks.main.join(",")}` : arrBreaks ? arrBreaks.join(",") : ""}
                             />
                           )}
                         </div>
@@ -449,7 +609,7 @@ export default function Preview({
                     // This sheet's content segment: from its break to the next
                     // break. The usable-height clip below pads the rest with blank
                     // paper, so a sheet never repeats flow belonging to the next.
-                    const segH = breaks ? Math.min(usableH, breaks[k + 1] - start) : usableH;
+                    const segH = arrBreaks ? Math.min(usableH, arrBreaks[k + 1] - start) : usableH;
                     return (
                       <div key={k} className="relative">
                         <div
@@ -459,7 +619,7 @@ export default function Preview({
                           <div className="page-clip relative overflow-hidden" aria-hidden={k > 0 || undefined} data-dup={k > 0 ? "" : undefined} style={{ height: usableH }}>
                             <div className="page-clip relative overflow-hidden" style={{ height: segH }}>
                               <div style={{ position: "absolute", left: 0, top: -start, width: usableW }}>
-                                <Template data={data} accent={accent} order={order} />
+                                <Template data={data} accent={accent} order={order} drag={dragApi} />
                               </div>
                             </div>
                           </div>
@@ -498,6 +658,7 @@ export default function Preview({
           </div>
         </div>
       </div>
+
     </main>
   );
 }
