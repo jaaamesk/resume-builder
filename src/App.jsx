@@ -1,35 +1,37 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  copyResume,
-  createResume,
-  defaultMarginFor,
-  emptyResume,
   getCorruptArchive,
-  hasContent,
   hashOverrides,
   legibleAccentText,
   loadStore,
   parseStorePayload,
-  relativeTime,
-  sampleResume,
   saveStore,
-  STORAGE_KEY,
 } from "./data.js";
+import {
+  ACCENT_SWATCHES,
+  CARD_STOCK,
+  GLYPHS,
+  GlyphIcon,
+  PrinterIcon,
+  chipClass,
+  popoverClose,
+  popoverHeader,
+  popoverLabel,
+  popoverShell,
+  statusGuidance,
+} from "./chrome.jsx";
 import Editor from "./Editor.jsx";
 import Preview, { PAPER_SIZES, TemplateDeck, TEMPLATES } from "./Preview.jsx";
+import SwitcherMenu from "./SwitcherMenu.jsx";
+import { useConfirm } from "./hooks/useConfirm.js";
+import { useDeskChrome } from "./hooks/useDeskChrome.js";
+import { useBarHeight } from "./hooks/useBarHeight.js";
+import { useEditorPanel } from "./hooks/useEditorPanel.js";
+import { usePersistence } from "./hooks/usePersistence.js";
+import { usePopovers } from "./hooks/usePopovers.js";
+import { usePrintStamp } from "./hooks/usePrintStamp.js";
+import { useResumeActions } from "./hooks/useResumeActions.js";
 
-// Swatches chosen so white on-accent text clears WCAG AA (≥4.5:1);
-// #047857 replaces emerald-600, which fails at 3.77:1.
-const ACCENT_SWATCHES = ["#2563EB", "#047857", "#DC2626", "#7C3AED", "#1E3A5F", "#0F172A"];
-
-// Chrome text that carries the accent clears WCAG AA on card stock through
-// the shared legibleAccentText rule (data.js): the accent itself when it
-// already reads on card, otherwise the accent darkened toward ink in 5% steps
-// until it does. Non-text spot uses (dots, rings, grid dashes, selection) keep
-// the raw accent.
-const CARD_STOCK = "#fffef9";
-
-// The first "Saved" is earned by a demonstrated write (F4): before the
 // stamp can read Saved, probe persistence once by writing the loaded store
 // back under its own timestamp. A tab that cannot write (private mode,
 // quota) opens in the Not-saved + Retry state instead of claiming a save
@@ -69,638 +71,78 @@ const initial = (() => {
   return loadedStore;
 })();
 
-function PrinterIcon() {
-  return (
-    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5z"
-      />
-    </svg>
-  );
-}
-
-function GlyphIcon({ path, className = "w-4 h-4" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d={path} />
-    </svg>
-  );
-}
-
-const GLYPHS = {
-  chevronDown: "M19.5 8.25l-7.5 7.5-7.5-7.5",
-  chevronLeft: "M15.75 19.5l-7.5-7.5 7.5-7.5",
-  plus: "M12 4.5v15m7.5-7.5h-15",
-  pencil:
-    "M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.862 4.487zm0 0L19.5 7.125",
-  x: "M6 18L18 6M6 6l12 12",
-  trash:
-    "M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0",
-  // Two sheets, one behind: the duplicate glyph, drawn in the same 2px
-  // round-stroke line as the rest of the set (no unicode stand-ins).
-  copy:
-    "M11 9h8a2 2 0 012 2v8a2 2 0 01-2 2h-8a2 2 0 01-2-2v-8a2 2 0 012-2zM5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1",
-  // Three round dots: the row overflow affordance (F6). Stroked r-0.75
-  // circles read as solid dots at the set's 2px stroke.
-  more:
-    "M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm6 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm6 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z",
-  questionMark:
-    "M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z",
-};
-
-// One chrome control spec, expressed once: desk-level chips and collapsed
-// triggers share height, radius, hairline, type, shadow, hover/press, and
-// focus treatment (40px chips on the control rhythm, 6px corners,
-// chrome-label type, chip shadow, ink hover, desk press wash, spot focus
-// outline).
-const chipClass =
-  "inline-flex items-center justify-center gap-1.5 h-10 rounded-md border border-[var(--hairline)] bg-[var(--card)] px-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-soft)] shadow-[var(--shadow-chip)] transition duration-200 hover:text-[var(--ink)] active:bg-[var(--desk)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)] print:hidden";
-
-// One popover shell spec for the switcher menu and the template deck: card
-// face, hairline border, 8px corners, panel shadow, mount animation, and the
-// same header row (tracked chrome-label plus a 36px close button).
-const popoverShell =
-  "popover-in rounded-lg border border-[var(--hairline)] bg-[var(--card)] shadow-[var(--shadow-panel)] print:hidden";
-const popoverHeader = "flex items-center justify-between gap-2 px-4 pt-3 pb-2";
-const popoverLabel = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-soft)]";
-const popoverClose =
-  "relative w-9 h-9 inline-flex items-center justify-center rounded-md text-[var(--ink-soft)] hover:bg-[var(--desk)] hover:text-[var(--ink)] cursor-pointer transition duration-200 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)]";
-
-// Undo window for destructive mutations: long enough to reach the status
-// region, short enough that the stamp returns to its persistence voice.
-// The undo-drain keyframes in index.css animate over this same 8s — keep
-// the two durations in sync.
-const UNDO_WINDOW_MS = 8000;
-
-// Confirm titles name the row the way the editor labels it.
-const ROW_WHAT = {
-  skills: (i) => `skill ${i + 1}`,
-  experience: (i) => `position ${i + 1}`,
-  education: (i) => `education entry ${i + 1}`,
-};
-
-const insertAt = (arr, i, val) => [...arr.slice(0, i), val, ...arr.slice(i)];
-
-// Map one resume in a store, stamping updatedAt. The id is captured by the
-// caller (not read from s.activeId at apply time), so a confirm opened on
-// one resume can never act on another the user switched to meanwhile.
-const mapResume = (store, id, fn) => ({
-  ...store,
-  resumes: store.resumes.map((r) => (r.id === id ? { ...r, ...fn(r), updatedAt: Date.now() } : r)),
-});
-
-// Hand bytes to the user's disk via a blob URL; revoke after the click's
-// navigation has started (a synchronous revoke races some browsers).
-const downloadBlob = (content, filename) => {
-  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-
-// Guidance line under the save stamp (conflict / not-saved / corrupt).
-const statusGuidance =
-  "max-w-[8.5rem] sm:max-w-[16rem] xl:max-w-[22rem] text-right text-[10px] leading-tight text-[var(--muted)] lg:text-xs lg:leading-snug lg:text-[rgba(245,241,232,0.8)]";
-
-function SwitcherMenu({ resumes, activeId, onSwitch, onRename, onDuplicate, onDelete, onNew, onClose, startRenamingId, onRenamingStart }) {
-  const [renaming, setRenaming] = useState(null); // { id, value }
-  const rowRefs = useRef(new Map());
-  const renameInputRef = useRef(null);
-  const newListRef = useRef(null);
-  const pendingFocus = useRef(null); // row id to focus once the menu re-renders
-  // Row overflow menu (F6): the id of the row whose labeled action menu is
-  // open, and the fixed anchor measured from its "…" button on open — the
-  // row list scrolls, so a position:relative submenu inside it would clip;
-  // a fixed panel sits outside that scroll container entirely.
-  const [actionsId, setActionsId] = useState(null);
-  const [actionsPos, setActionsPos] = useState(null);
-  const actionsBtnRefs = useRef(new Map());
-  const renamingRef = useRef(null); // mirror of `renaming` for the unmount commit
-  const onRenameRef = useRef(onRename);
-  onRenameRef.current = onRename;
-  renamingRef.current = renaming;
-
-  function focusRow(resume) {
-    const el = (resume && rowRefs.current.get(resume.id)) || newListRef.current;
-    if (el) el.focus();
-  }
-
-  // Open (or toggle shut) a row's overflow menu, anchoring it just below the
-  // pressed "…" button, right-aligned with it and floored 8px from the
-  // viewport edge so a row near the right edge never pushes it off-screen.
-  const openRowActions = (id, el) => {
-    if (actionsId === id) {
-      setActionsId(null);
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    setActionsPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
-    setActionsId(id);
-  };
-
-  // Menu rows run the existing per-row handlers with their semantics as
-  // visible text. Focus returns to the row's "…" button (still mounted when
-  // this runs), and whatever the action opens next — the rename input's
-  // autoFocus, the confirm's safe-button focus — takes over from there.
-  const pressRowAction = (r, fn) => {
-    setActionsId(null);
-    actionsBtnRefs.current.get(r.id)?.focus();
-    fn();
-  };
-
-  // Opened from the trigger: move focus onto the active resume's row.
-  useEffect(() => {
-    // A rename already open (a fresh resume asked for one) owns the focus.
-    if (!renamingRef.current) focusRow(resumes.find((r) => r.id === activeId) || resumes[0]);
-    // Mount-only: the menu is rendered while open, so mounting is opening.
-  }, []);
-
-  // A freshly created resume asks for its name inline (F15): open the existing
-  // rename input on the new row with the default name selected. Escape in the
-  // input leaves the default name; the prop is consumed once either way.
-  useEffect(() => {
-    if (!startRenamingId) return;
-    const target = resumes.find((r) => r.id === startRenamingId);
-    if (target) setRenaming({ id: startRenamingId, value: target.name });
-    onRenamingStart?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startRenamingId]);
-
-  // An outside click unmounts the menu during pointerdown, before the rename
-  // input's blur could commit, and removing a focused element fires no blur.
-  // Commit a still-pending rename from the unmount cleanup instead; Enter and
-  // blur commit first and clear the mirror, so this never double-commits.
-  useEffect(
-    () => () => {
-      const pending = renamingRef.current;
-      if (!pending) return;
-      const name = pending.value.trim();
-      if (name) onRenameRef.current(pending.id, name);
-    },
-    []
-  );
-
-  const commitRename = () => {
-    if (!renaming) return;
-    const name = renaming.value.trim();
-    if (!name) {
-      // An empty name can't stick: visibly restore the current one instead of
-      // reverting silently (F8) and keep the row in edit so the fix is local.
-      const prev = resumes.find((r) => r.id === renaming.id);
-      setRenaming({ id: renaming.id, value: prev ? prev.name : "" });
-      renameInputRef.current?.focus();
-      return;
-    }
-    onRename(renaming.id, name);
-    pendingFocus.current = renaming.id;
-    setRenaming(null);
-  };
-
-  // While renaming, the row's switch button is replaced by the input and
-  // unmounts; a confirmed delete removes its buttons entirely. After either,
-  // hand keyboard focus back to a row so it never drops to <body>.
-  useEffect(() => {
-    if (!pendingFocus.current) return;
-    const target = resumes.find((r) => r.id === pendingFocus.current);
-    pendingFocus.current = null;
-    focusRow(target || resumes[0]);
-  }, [resumes, renaming]);
-
-  // A confirmed delete unmounts the focused row and focus falls to <body>;
-  // hand it to the active row (or the first). Cancelling the confirm leaves
-  // the row mounted and the id list unchanged, so this only fires on real
-  // removals. A duplicate inserts a row under the pressed button, which
-  // stays mounted — the menu must not steal its focus.
-  const prevRowIds = useRef(resumes.map((r) => r.id));
-  useEffect(() => {
-    const prev = prevRowIds.current;
-    const next = resumes.map((r) => r.id);
-    prevRowIds.current = next;
-    if (prev.length === next.length && prev.every((id, i) => id === next[i])) return;
-    const ae = document.activeElement;
-    if (!ae || ae === document.body) focusRow(resumes.find((r) => r.id === activeId) || resumes[0]);
-  }, [resumes]);
-
-  return (
-    <div
-      id="resume-switcher"
-      role="dialog"
-      aria-label="Saved resumes"
-      className={`${popoverShell} overflow-hidden fixed right-3 top-[calc(var(--bar-h,64px)+8px)] z-50 w-[min(400px,calc(100vw-2rem))]`}
-      onPointerDown={(e) => {
-        // A press anywhere else in the menu (another row, header, footer)
-        // dismisses an open row menu first.
-        if (actionsId && !(e.target.closest && e.target.closest("[data-row-actions]"))) setActionsId(null);
-      }}
-    >
-      <div className={popoverHeader}>
-        <span className={popoverLabel}>Resumes</span>
-        <button type="button" aria-label="Close resume switcher" onClick={onClose} className={popoverClose}>
-          <GlyphIcon path={GLYPHS.x} />
-        </button>
-      </div>
-      <ul
-        className="max-h-[60vh] overflow-y-auto px-2 pb-2"
-        onScroll={() => actionsId && setActionsId(null)}
-      >
-        {resumes.map((r) => {
-          const isActive = r.id === activeId;
-          const isRenaming = renaming && renaming.id === r.id;
-          const contentName = r.data.name.trim();
-          return (
-            <li key={r.id} className="flex items-center gap-1">
-              {isRenaming ? (
-                <div className="flex-1 flex items-center py-1.5">
-                  <input
-                    autoFocus
-                    ref={renameInputRef}
-                    aria-label="Resume name"
-                    value={renaming.value}
-                    onChange={(e) => setRenaming({ id: r.id, value: e.target.value })}
-                    onFocus={(e) => e.target.select()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        commitRename();
-                      }
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        pendingFocus.current = renaming.id;
-                        setRenaming(null);
-                      }
-                    }}
-                    onBlur={commitRename}
-                    className="h-9 flex-1 rounded-md border border-[var(--hairline)] bg-white px-2.5 text-sm text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--spot)]"
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  ref={(el) => {
-                    if (el) rowRefs.current.set(r.id, el);
-                    else rowRefs.current.delete(r.id);
-                  }}
-                  onClick={() => onSwitch(r.id)}
-                  className="flex-1 min-w-0 flex items-center gap-2.5 rounded-md px-2 py-2 text-left cursor-pointer transition duration-200 hover:bg-[var(--desk)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--spot)]"
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${isActive ? "" : "opacity-0"}`}
-                    style={{ backgroundColor: "var(--spot)" }}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0">
-                    <span
-                      title={r.name}
-                      className={`block truncate text-sm font-medium ${isActive ? "text-[var(--spot-text)]" : "text-[var(--ink)]"}`}
-                    >
-                      {r.name}
-                    </span>
-                    {/* The hero name appears as subtext when it diverges from
-                        the document name, so the switcher row and the page
-                        agree on who the resume belongs to. */}
-                    <span className="block truncate text-[11px] text-[var(--ink-soft)]">
-                      {contentName && contentName !== r.name ? `${contentName} · ` : ""}
-                      {relativeTime(r.updatedAt)}
-                    </span>
-                  </span>
-                </button>
-              )}
-              {!isRenaming && (
-                // Row actions live behind a single "…" overflow button
-                // (F6): a labeled menu — Rename, Duplicate, Delete — so the
-                // fastest route to "two resumes for two job types" is
-                // visible as text, and the name keeps the whole row (F5).
-                <div className="shrink-0" data-row-actions>
-                  <button
-                    type="button"
-                    ref={(el) => {
-                      if (el) actionsBtnRefs.current.set(r.id, el);
-                      else actionsBtnRefs.current.delete(r.id);
-                    }}
-                    aria-haspopup="true"
-                    aria-expanded={actionsId === r.id}
-                    aria-label={`More actions for ${r.name}`}
-                    title="More actions"
-                    onClick={(e) => openRowActions(r.id, e.currentTarget)}
-                    className="relative w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-md text-[var(--ink-soft)] hover:bg-[var(--desk)] hover:text-[var(--ink)] cursor-pointer transition duration-200 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)]"
-                  >
-                    <GlyphIcon path={GLYPHS.more} />
-                  </button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {/* The row menu itself: the popover shell at menu scale, fixed to the
-          pressed button's rect so the scrolling row list can't clip it.
-          Escape is the innermost close (it never reaches the window handler
-          that would shut the whole menu), returning focus to the "…"; the
-          rows keep the glyphs — the pencil renames, the two sheets copy,
-          the trash deletes — now beside their words. */}
-      {actionsId &&
-        (() => {
-          const r = resumes.find((x) => x.id === actionsId);
-          if (!r || !actionsPos) return null;
-          const itemClass =
-            "w-full inline-flex items-center gap-2 rounded-md px-2.5 py-2 text-sm cursor-pointer transition duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--spot)]";
-          return (
-            <div
-              role="menu"
-              aria-label={`Actions for ${r.name}`}
-              data-row-actions
-              style={actionsPos}
-              onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
-                e.preventDefault();
-                e.stopPropagation();
-                setActionsId(null);
-                actionsBtnRefs.current.get(r.id)?.focus();
-              }}
-              className="popover-in fixed z-10 w-36 rounded-lg border border-[var(--hairline)] bg-[var(--card)] p-1 shadow-[var(--shadow-panel)]"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                autoFocus
-                onClick={() => pressRowAction(r, () => setRenaming({ id: r.id, value: r.name }))}
-                className={`${itemClass} text-[var(--ink)] hover:bg-[var(--desk)]`}
-              >
-                <GlyphIcon path={GLYPHS.pencil} />
-                Rename
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pressRowAction(r, () => onDuplicate(r.id))}
-                className={`${itemClass} text-[var(--ink)] hover:bg-[var(--desk)]`}
-              >
-                <GlyphIcon path={GLYPHS.copy} />
-                Duplicate
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pressRowAction(r, () => onDelete(r.id))}
-                className={`${itemClass} text-[var(--danger)] hover:bg-[rgba(220,38,38,0.08)]`}
-              >
-                <GlyphIcon path={GLYPHS.trash} />
-                Delete
-              </button>
-            </div>
-          );
-        })()}
-      <div className="border-t border-[var(--hairline)] p-2">
-        <button
-          type="button"
-          ref={newListRef}
-          onClick={onNew}
-          className="w-full inline-flex items-center gap-2 rounded-md px-2.5 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--desk)] cursor-pointer transition duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--spot)]"
-        >
-          <GlyphIcon path={GLYPHS.plus} />
-          New resume
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [store, setStore] = useState(initial);
   const active = store.resumes.find((r) => r.id === store.activeId) || store.resumes[0];
   const { data, templateId, accent, scale, margin, paper } = active;
 
-  // "conflict" is the cross-tab stamp: another tab saved newer work this
-  // tab must not clobber, and the guidance line offers a Reload (F2).
-  // "corrupt" (F8) is the load-time stamp: the stored payload could not be
-  // read, so it was quarantined and the guidance offers a download of the
-  // preserved copy; the stamp must never claim Saved while it is showing.
-  const [saveStatus, setSaveStatus] = useState(() =>
-    corruptArchive ? "corrupt" : writableAtLoad ? "saved" : "unsaved"
-  );
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [deckOpen, setDeckOpen] = useState(false);
-  const [marginGrid, setMarginGrid] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(() => window.matchMedia("(min-width: 1152px)").matches);
-  // The ATS note popover beside Download PDF, and the post-print stamp the
-  // status region carries for one window after a print pass (F14).
-  const [atsOpen, setAtsOpen] = useState(false);
-  const [printStamp, setPrintStamp] = useState(false);
-  // In-world confirm for destructive paths and the transient undo offer that
-  // follows a committed destruction; neither is ever persisted.
-  const [confirmState, setConfirmState] = useState(null);
-  const [undoOffer, setUndoOffer] = useState(null);
   // A freshly created resume opens its rename input inline (F15).
   const [renamingOnCreate, setRenamingOnCreate] = useState(null);
-  // Persistence bookkeeping for the write fence and cross-tab reconciliation
-  // (F2): the store content this tab last persisted or adopted, its live
-  // mirror for the storage-event listener, and the Date.now() timestamp of
-  // this tab's last successful write (null until one lands).
-  const savedStoreRef = useRef(initial);
-  const storeRef = useRef(store);
-  storeRef.current = store;
-  const lastWriteAt = useRef(writableAtLoad ? probeSavedAt : null);
-  const deckTriggerRef = useRef(null);
-  const deckCloseRef = useRef(null);
-  const switcherTriggerRef = useRef(null);
-  const atsTriggerRef = useRef(null);
-  const atsCloseRef = useRef(null);
-  const prevPopOpen = useRef({ deck: false, switcher: false, ats: false });
-  const printStampTimer = useRef(0);
-  const reassertFocusRef = useRef(0);
-  // Restore function for the pending undo offer; in memory only, never persisted.
-  const undoRef = useRef(null);
-  const undoTimerRef = useRef(0);
-  const confirmRef = useRef(null);
-  const confirmCancelRef = useRef(null);
-  const confirmReturnFocusRef = useRef(null);
-  const confirmSkipRestoreRef = useRef(false);
-  const confirmReassertRef = useRef(0);
-  const prevConfirmOpenRef = useRef(false);
-  const editorReopenRef = useRef(null);
-  const editorReopenMobileRef = useRef(null);
-  const collapseByUserRef = useRef(false);
-  const prevEditorOpenRef = useRef(editorOpen);
-  const deskRef = useRef(null);
-  // Auto-hide state for the desk float (the template-deck trigger): hidden
-  // while the desk scrolls, pinned while a pointer rests in its zone or
-  // focus sits inside it.
-  const [chromeHidden, setChromeHidden] = useState(false);
-  const chromePin = useRef({ pointer: false, focus: false });
-  const chromeIdle = useRef(0);
-  const lastScrollAt = useRef(0);
-  // The bar is content-driven: expanded stamp states (conflict guidance +
-  // action buttons, a long undo offer) grow it past its 64px floor. Fixed
-  // overlays anchored under the bar derive their top offsets from --bar-h,
-  // measured here, so nothing ever overlaps or hides behind a grown bar.
-  const barRef = useRef(null);
-  const [barH, setBarH] = useState(64);
-  useEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return undefined;
-    const ro = new ResizeObserver(() => {
-      const h = Math.round(bar.getBoundingClientRect().height);
-      setBarH((prev) => (prev === h ? prev : h));
-    });
-    ro.observe(bar);
-    return () => ro.disconnect();
-  }, []);
+  const [marginGrid, setMarginGrid] = useState(false);
 
-  // The desk float yields to the page while the desk scrolls: it fades out
-  // on scroll, returns after ~700ms of idle, and stays visible whenever a
-  // pointer rests in its zone or keyboard focus sits inside it (focus
-  // always reveals, even mid-scroll). Hiding is opacity + pointer-events
-  // only — nothing reflows, the wheel still reaches the desk, and the
-  // prefers-reduced-motion rule in index.css makes the fade instant.
-  useEffect(() => {
-    const desk = deskRef.current;
-    if (!desk) return undefined;
-    const hideSoon = () => {
-      window.clearTimeout(chromeIdle.current);
-      chromeIdle.current = window.setTimeout(() => setChromeHidden(false), 700);
-    };
-    const onScroll = () => {
-      lastScrollAt.current = Date.now();
-      if (chromePin.current.pointer || chromePin.current.focus) return;
-      setChromeHidden(true);
-      hideSoon();
-    };
-    desk.addEventListener("scroll", onScroll, { passive: true });
-    // The hidden float is pointer-events:none, so "pointer entered the
-    // zone" is answered from window-level moves against its live rect.
-    const inZone = (x, y) => {
-      const pad = 12;
-      const els = [];
-      if (!deckOpen) els.push(deckTriggerRef.current);
-      return els.some((el) => {
-        if (!el) return false;
-        const r = el.getBoundingClientRect();
-        return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
-      });
-    };
-    const onMove = (e) => {
-      const inside = inZone(e.clientX, e.clientY);
-      if (inside && !chromePin.current.pointer) {
-        chromePin.current.pointer = true;
-        window.clearTimeout(chromeIdle.current);
-        setChromeHidden(false);
-      } else if (!inside && chromePin.current.pointer) {
-        chromePin.current.pointer = false;
-        if (Date.now() - lastScrollAt.current < 700) {
-          setChromeHidden(true);
-          hideSoon();
-        }
-      }
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => {
-      desk.removeEventListener("scroll", onScroll);
-      window.removeEventListener("pointermove", onMove);
-      window.clearTimeout(chromeIdle.current);
-    };
-  }, [deckOpen]);
+  const {
+    confirmState,
+    undoOffer,
+    openConfirm,
+    cancelConfirm,
+    runConfirm,
+    destructiveSet,
+    undoLastDestruction,
+    confirmRef,
+    confirmCancelRef,
+  } = useConfirm(setStore);
 
-  // Focus inside the float's zone reveals it and holds it visible while
-  // focus stays inside; blur hands the zone back to the scroll-driven
-  // behavior.
-  const chromeFocusOn = () => {
-    chromePin.current.focus = true;
-    window.clearTimeout(chromeIdle.current);
-    setChromeHidden(false);
-  };
-  const chromeFocusOff = () => {
-    chromePin.current.focus = false;
-  };
+  const {
+    deckOpen,
+    switcherOpen,
+    atsOpen,
+    setDeckOpen,
+    setSwitcherOpen,
+    setAtsOpen,
+    openOnly,
+    deckTriggerRef,
+    deckCloseRef,
+    switcherTriggerRef,
+    atsTriggerRef,
+    atsCloseRef,
+  } = usePopovers(confirmRef);
 
-  // Popover focus management: focus moves into a popover when it opens and
-  // back to its trigger when it closes by any path (Escape, outside click,
-  // trigger toggle, or a selection that closes it).
-  useEffect(() => {
-    if (deckOpen !== prevPopOpen.current.deck) {
-      if (deckOpen) deckCloseRef.current?.focus();
-      else deckTriggerRef.current?.focus();
-    }
-    if (switcherOpen !== prevPopOpen.current.switcher) {
-      if (!switcherOpen) switcherTriggerRef.current?.focus();
-      // Opening focuses the first row inside SwitcherMenu on mount.
-    }
-    if (atsOpen !== prevPopOpen.current.ats) {
-      if (atsOpen) atsCloseRef.current?.focus();
-      else atsTriggerRef.current?.focus();
-    }
-    prevPopOpen.current = { deck: deckOpen, switcher: switcherOpen, ats: atsOpen };
-  }, [deckOpen, switcherOpen, atsOpen]);
+  const {
+    setField,
+    updateList,
+    addToList,
+    removeFromList,
+    moveInList,
+    setSetting,
+    chooseTemplate,
+    switchTo,
+    renameResume,
+    deleteResume,
+    newResume,
+    duplicate,
+    loadSample,
+    reset,
+  } = useResumeActions(store, setStore, {
+    openConfirm,
+    destructiveSet,
+    setSwitcherOpen,
+    setRenamingOnCreate,
+  });
 
-  // One persistence path behind every stamp transition. The Date.now() write
-  // fence keeps two open tabs from clobbering each other (F2): a write
-  // proceeds only while the persisted payload is no newer than this tab's
-  // own last write, so a tab that fell behind — a foreign save it has not
-  // adopted — stamps "Changed in another tab" instead of overwriting the
-  // fresher store.
-  const commitSave = (target) => {
-    // Baseline for the fence: this tab's last write, or the load-time probe
-    // when no write has landed (a Not-saved session whose Retry lands after
-    // storage recovers must still respect a payload written since load).
-    const myLatest = lastWriteAt.current !== null ? lastWriteAt.current : probeSavedAt;
-    const persisted = parseStorePayload(localStorage.getItem(STORAGE_KEY));
-    const persistedAt = persisted && persisted.savedAt;
-    if (persistedAt !== null && persistedAt > myLatest) {
-      setSaveStatus("conflict");
-      return false;
-    }
-    const savedAt = Date.now();
-    const ok = saveStore(target, savedAt);
-    if (ok) {
-      lastWriteAt.current = savedAt;
-      savedStoreRef.current = target;
-      setSaveStatus("saved");
-    } else {
-      setSaveStatus("unsaved");
-    }
-    return ok;
-  };
+  const { saveStatus, retrySave, downloadBackup, downloadCorruptCopy, storeRef } = usePersistence(
+    store,
+    setStore,
+    { initial, corruptArchive, writableAtLoad, probeSavedAt }
+  );
 
-  // Debounced autosave with a visible save state; the stamp never claims a
-  // save that hasn't happened yet, and a failed write stamps Not saved with
-  // guidance instead of Saved. savedStoreRef covers the never-edited session
-  // the old initial-store guard did: an adopted foreign payload is already
-  // persisted, so adopting never re-triggers a write.
-  useEffect(() => {
-    if (store === savedStoreRef.current) return;
-    setSaveStatus("saving");
-    const t = setTimeout(() => commitSave(store), 400);
-    return () => clearTimeout(t);
-  }, [store]);
-
-  // Two open tabs must not silently overwrite each other (F2): a storage
-  // event is always another tab's write — our own writes never fire the
-  // event in our own tab. With no unsaved local edits it is safe to adopt
-  // the foreign payload into state; with local edits the write fence would
-  // refuse our next save, so the stamp offers a Reload instead of clobbering
-  // the newer work. An unparseable or absent value is treated as a foreign
-  // change too — it is never auto-overwritten from here.
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key !== STORAGE_KEY) return;
-      const foreign = parseStorePayload(e.newValue);
-      const foreignAt = foreign && foreign.savedAt;
-      if (foreignAt !== null && lastWriteAt.current !== null && foreignAt <= lastWriteAt.current) return;
-      if (foreign && storeRef.current === savedStoreRef.current) {
-        setStore(foreign.store);
-        savedStoreRef.current = foreign.store;
-        if (foreignAt !== null) lastWriteAt.current = foreignAt;
-      } else {
-        setSaveStatus("conflict");
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  const { editorOpen, setEditorOpen, editorReopenRef, editorReopenMobileRef, requestCollapse } =
+    useEditorPanel();
+  const { chromeHidden, chromeFocusOn, chromeFocusOff, deskRef } = useDeskChrome({
+    deckOpen,
+    deckTriggerRef,
+  });
+  const { barRef, barH } = useBarHeight();
+  const { printStamp } = usePrintStamp();
 
   // URL hash mirrors the active resume's view settings — template, text
   // size, accent, and paper — so a shared link restores the whole view (F20).
@@ -708,24 +150,22 @@ export default function App() {
     history.replaceState(null, "", `#tpl=${templateId}&scale=${scale}&accent=${encodeURIComponent(accent)}&paper=${paper}`);
   }, [templateId, scale, accent, paper]);
 
-  // The Not-saved stamp is not a dead end (F4): Retry re-runs the write
-  // immediately; the guidance line says where the work still lives meanwhile.
-  const retrySave = () => commitSave(store);
-
-  // F8: hand the quarantined raw payload back to the user's disk, blob-down
-  // downloaded unchanged with a .json suffix so it opens as text. No network.
-  const downloadCorruptCopy = () => {
-    if (corruptArchive) downloadBlob(corruptArchive.raw, "resume-builder-damaged-data.json");
-  };
-
-  // The honest escape hatch from the persistence trade (F3): the whole store
-  // as one plain-JSON file. The disclosure in the editor names whole-store
-  // loss (clearing site data takes every resume), so the backup covers every
-  // document and its look settings, not just the one on screen. The blob
-  // never leaves the machine — no request is made; it is the same bytes
-  // localStorage already holds, handed to the user's own disk.
-  const downloadBackup = () =>
-    downloadBlob(JSON.stringify(store, null, 2), `resume-builder-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  // Escape closes the popovers; the confirm swallows it first as the
+  // innermost surface.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (confirmState) {
+        cancelConfirm();
+        return;
+      }
+      setSwitcherOpen(false);
+      setDeckOpen(false);
+      setAtsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmState]);
 
   // The one-way backup becomes two-way (F22): a previously downloaded
   // backup file is read, validated against the store shape, and — behind
@@ -764,372 +204,6 @@ export default function App() {
         destructiveSet("Replaced", () => incoming.store, () => prevStore);
       },
     });
-  };
-
-  // The export moment ends in a stamp, not silence (F14): one afterprint pass
-  // replaces the stamp with "Print dialog closed" plus one guidance line for
-  // the same window as the undo offer, then it expires back to the save
-  // stamp. It never fires on ordinary load (the event only follows a print
-  // pass) and never moves focus. The undo offer keeps priority while it is
-  // open — a destruction still in its window matters more.
-  useEffect(() => {
-    const onAfterPrint = () => {
-      setPrintStamp(true);
-      window.clearTimeout(printStampTimer.current);
-      printStampTimer.current = window.setTimeout(() => setPrintStamp(false), UNDO_WINDOW_MS);
-    };
-    window.addEventListener("afterprint", onAfterPrint);
-    return () => {
-      window.removeEventListener("afterprint", onAfterPrint);
-      window.clearTimeout(printStampTimer.current);
-    };
-  }, []);
-
-  // Collapse hands focus to the chip that replaces the panel, so keyboard and
-  // screen-reader users are never stranded on <body>. Only a deliberate
-  // collapse does this; the breakpoint effect that collapses on resize leaves
-  // focus alone, and expand keeps its existing behavior.
-  useEffect(() => {
-    const was = prevEditorOpenRef.current;
-    prevEditorOpenRef.current = editorOpen;
-    if (was && !editorOpen && collapseByUserRef.current) {
-      collapseByUserRef.current = false;
-      const el = window.matchMedia("(min-width: 1152px)").matches
-        ? editorReopenRef.current
-        : editorReopenMobileRef.current;
-      if (el) el.focus();
-    }
-  }, [editorOpen]);
-
-  // The editor panel follows the 1152px breakpoint: crossing to mobile
-  // collapses the floating card into the sheet state, crossing back to
-  // desktop restores the open panel.
-  useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1152px)");
-    const onChange = (e) => setEditorOpen(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  // Escape closes the popovers; the confirm swallows it first as the
-  // innermost surface.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      if (confirmState) {
-        setConfirmState(null);
-        return;
-      }
-      setSwitcherOpen(false);
-      setDeckOpen(false);
-      setAtsOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [confirmState]);
-
-  // Confirm focus management: focus enters on the safe action (Enter must not
-  // confirm by accident) and returns to the trigger on close, unless the close
-  // came from a click on another control that should keep focus.
-  useEffect(() => {
-    const was = prevConfirmOpenRef.current;
-    const now = !!confirmState;
-    prevConfirmOpenRef.current = now;
-    if (!was && now) {
-      confirmCancelRef.current?.focus();
-    } else if (was && !now) {
-      const el = confirmReturnFocusRef.current;
-      if (!confirmSkipRestoreRef.current && el && document.contains(el)) el.focus();
-      confirmSkipRestoreRef.current = false;
-    }
-  }, [confirmState]);
-
-  // Click-away cancels the confirm. A click on another control keeps focus
-  // there; a click on bare desk returns it to the trigger like the popovers —
-  // scheduled behind the browser's default mousedown focus (the nearest
-  // focusable ancestor lands after this handler), mirroring the popovers'
-  // setTimeout(0) re-assert, so the synchronous effect restore never loses
-  // that race.
-  useEffect(() => {
-    if (!confirmState) return undefined;
-    const onPointerDown = (e) => {
-      if (confirmRef.current && confirmRef.current.contains(e.target)) return;
-      const control =
-        e.target.closest && e.target.closest("input, textarea, select, button, a[href], [contenteditable]");
-      confirmSkipRestoreRef.current = true;
-      setConfirmState(null);
-      if (!control) {
-        const el = confirmReturnFocusRef.current;
-        window.clearTimeout(confirmReassertRef.current);
-        confirmReassertRef.current = window.setTimeout(
-          () => el && document.contains(el) && el.focus(),
-          0
-        );
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [confirmState]);
-
-  // Popovers are non-modal: there is no backdrop element, so wheel and other
-  // pointer events reach the desk scroll region while a popover is open.
-  // Click-away is a document-level pointerdown that ignores hits inside the
-  // open popover and inside its trigger (the trigger keeps toggling via its
-  // own click handler, so a trigger press never double-fires).
-  useEffect(() => {
-    if (!deckOpen && !switcherOpen && !atsOpen) return undefined;
-    const onPointerDown = (e) => {
-      // The confirm is the innermost surface: a pointerdown on it must not
-      // close the popover it was opened from (it stays open under the menu).
-      if (confirmRef.current && confirmRef.current.contains(e.target)) return;
-      const inside = (el, triggerRef) =>
-        (el && el.contains(e.target)) || (triggerRef.current && triggerRef.current.contains(e.target));
-      const closeDeck = deckOpen && !inside(document.getElementById("template-deck"), deckTriggerRef);
-      const closeSwitcher = switcherOpen && !inside(document.getElementById("resume-switcher"), switcherTriggerRef);
-      const closeAts = atsOpen && !inside(document.getElementById("ats-note"), atsTriggerRef);
-      if (closeDeck) setDeckOpen(false);
-      if (closeSwitcher) setSwitcherOpen(false);
-      if (closeAts) setAtsOpen(false);
-      if (!closeDeck && !closeSwitcher && !closeAts) return;
-      // A real outside click also moves focus by browser default: mousedown
-      // focuses the nearest focusable ancestor (the desk scroll region, or an
-      // editor control). The close effect's trigger focus lands before that
-      // default, so re-assert the trigger afterwards — unless the click
-      // targeted a control the user should keep focused.
-      const control = e.target.closest && e.target.closest("input, textarea, select, button, a[href], [contenteditable]");
-      if (control) return;
-      const ref = closeSwitcher ? switcherTriggerRef : closeAts ? atsTriggerRef : deckTriggerRef;
-      // The timer lives in a ref: closing the popover re-runs this effect, and
-      // a per-effect cleanup would clear the re-assert it just scheduled.
-      window.clearTimeout(reassertFocusRef.current);
-      reassertFocusRef.current = window.setTimeout(() => ref.current && ref.current.focus(), 0);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [deckOpen, switcherOpen, atsOpen]);
-
-  const updateActive = (fn) =>
-    setStore((s) => ({
-      ...s,
-      resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...r, ...fn(r), updatedAt: Date.now() } : r)),
-    }));
-  const setData = (updater) => updateActive((r) => ({ data: updater(r.data) }));
-  const setField = (k, v) => setData((d) => ({ ...d, [k]: v }));
-  const updateList = (listKey, i, k, v) =>
-    setData((d) => ({
-      ...d,
-      [listKey]: d[listKey].map((item, j) => (j === i ? { ...item, [k]: v } : item)),
-    }));
-  const addToList = (listKey, item) => setData((d) => ({ ...d, [listKey]: [...d[listKey], item] }));
-  const removeFromList = (listKey, i) => {
-    const resumeId = active.id;
-    const apply = (s) =>
-      mapResume(s, resumeId, (r) => ({ data: { ...r.data, [listKey]: r.data[listKey].filter((_, j) => j !== i) } }));
-    // A row that holds content asks first; an empty row just goes.
-    const item = active.data[listKey][i];
-    if (item && hasContent(item)) {
-      openConfirm({
-        kicker: "Remove entry",
-        title: `Remove this ${ROW_WHAT[listKey](i)}?`,
-        body: "You can undo for a few seconds after.",
-        confirmLabel: "Remove",
-        onConfirm: () =>
-          destructiveSet("Removed", apply, (s) =>
-            mapResume(s, resumeId, (r) => ({
-              data: { ...r.data, [listKey]: insertAt(r.data[listKey], Math.min(i, r.data[listKey].length), item) },
-            }))
-          ),
-      });
-      return;
-    }
-    setStore(apply);
-  };
-  // A move reorders real content, so it goes through the destructive-set
-  // path (F19): "Moved — Undo" in the status region, like every other
-  // committed change. The swap is self-inverse, so the restore is the
-  // same swap; plain appends (addToList) stay non-destructive.
-  const moveInList = (listKey, i, dir) => {
-    const j = i + dir;
-    if (j < 0 || j >= active.data[listKey].length) return;
-    const resumeId = active.id;
-    const swap = (d) => {
-      const copy = [...d[listKey]];
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-      return { ...d, [listKey]: copy };
-    };
-    destructiveSet(
-      "Moved",
-      (s) => mapResume(s, resumeId, (r) => ({ data: swap(r.data) })),
-      (s) => mapResume(s, resumeId, (r) => ({ data: swap(r.data) }))
-    );
-  };
-  const setSetting = (k, v) => updateActive((r) => ({ [k]: v }));
-
-  // Switching templates adopts the new template's default margin only while
-  // the margin still equals the previous template's default; a customized
-  // margin survives the switch.
-  const chooseTemplate = (id) =>
-    updateActive((r) => ({
-      templateId: id,
-      margin: r.margin === defaultMarginFor(r.templateId) ? defaultMarginFor(id) : r.margin,
-    }));
-
-  const switchTo = (id) => {
-    setStore((s) => ({ ...s, activeId: id }));
-    setSwitcherOpen(false);
-  };
-
-  const renameResume = (id, name) =>
-    setStore((s) => ({
-      ...s,
-      resumes: s.resumes.map((r) => (r.id === id ? { ...r, name, updatedAt: Date.now() } : r)),
-    }));
-
-  // Undo is surgical (F2): each destructive action carries a restore that
-  // reverts only what it removed — a row, a document, the data under a reset
-  // or sample swap — so undoing never discards edits made to the rest of the
-  // store since the destruction. Payloads live in memory only, expire with the
-  // offer window, and a newer destructive action replaces the pending one.
-  const destructiveSet = (label, apply, restore) => {
-    undoRef.current = restore;
-    window.clearTimeout(undoTimerRef.current);
-    setUndoOffer(label);
-    undoTimerRef.current = window.setTimeout(() => {
-      undoRef.current = null;
-      setUndoOffer(null);
-    }, UNDO_WINDOW_MS);
-    setStore(apply);
-  };
-
-  const undoLastDestruction = () => {
-    const restore = undoRef.current;
-    if (!restore) return;
-    window.clearTimeout(undoTimerRef.current);
-    undoRef.current = null;
-    setUndoOffer(null);
-    // Restoring re-triggers autosave, which re-stamps.
-    setStore(restore);
-  };
-
-  const deleteResume = (id) => {
-    const idx = store.resumes.findIndex((r) => r.id === id);
-    const target = store.resumes[idx];
-    if (!target) return;
-    const wasActive = store.activeId === id;
-    const isLast = store.resumes.length === 1;
-    openConfirm({
-      kicker: "Delete resume",
-      title: `Delete "${target.name}"?`,
-      body: isLast
-        ? "This is your only resume — an empty one takes its place. You can undo for a few seconds after."
-        : "It leaves this browser once the undo window closes.",
-      confirmLabel: "Delete",
-      onConfirm: () =>
-        destructiveSet(
-          "Deleted",
-          (s) => {
-            const at = s.resumes.findIndex((r) => r.id === id);
-            const resumes = s.resumes.filter((r) => r.id !== id);
-            if (resumes.length === 0) {
-              const fresh = createResume(emptyResume);
-              return { resumes: [fresh], activeId: fresh.id };
-            }
-            const activeId = s.activeId === id ? resumes[Math.min(at, resumes.length - 1)].id : s.activeId;
-            return { resumes, activeId };
-          },
-          (s) => {
-            if (isLast) {
-              // The placeholder sheet is only a stand-in: undoing the
-              // last-resume delete hands the store's single slot back to the
-              // deleted document.
-              return {
-                resumes: s.resumes.length <= 1 ? [target] : insertAt(s.resumes, Math.min(idx, s.resumes.length), target),
-                activeId: target.id,
-              };
-            }
-            return {
-              resumes: insertAt(s.resumes, Math.min(idx, s.resumes.length), target),
-              activeId: wasActive ? target.id : s.activeId,
-            };
-          }
-        ),
-    });
-  };
-
-  // A new resume no longer vanishes behind a closed menu (F15): the menu
-  // stays open and the new row's rename input opens with the default name
-  // selected, so the sheet is never silently "My Resume". Escape in the input
-  // leaves the default name; the menu closes by its usual paths.
-  const newResume = () => {
-    const fresh = createResume(emptyResume);
-    setStore((s) => ({ ...s, resumes: [...s.resumes, fresh], activeId: fresh.id }));
-    setRenamingOnCreate(fresh.id);
-  };
-
-  // Duplicating leaves you where you are (F15): the copy is inserted right
-  // below its original with its data and look settings, the selection stays
-  // put, and the new row in the open menu is the confirmation.
-  const duplicate = (id) =>
-    setStore((s) => {
-      const at = s.resumes.findIndex((r) => r.id === id);
-      if (at < 0) return s;
-      return { ...s, resumes: insertAt(s.resumes, at + 1, copyResume(s.resumes[at], s.resumes)) };
-    });
-
-  // Sample loading is silent only when there is nothing to lose; a filled
-  // resume must confirm in-world first, naming it.
-  // Capture the target at confirm-open time: the apply must hit the resume
-  // named in the confirm, even if the user switches resumes meanwhile.
-  const replaceData = (nextData, label) => {
-    const resumeId = active.id;
-    const prevData = data;
-    destructiveSet(
-      label,
-      (s) => mapResume(s, resumeId, () => ({ data: nextData })),
-      (s) => mapResume(s, resumeId, () => ({ data: prevData }))
-    );
-  };
-  const loadSample = () => {
-    if (!hasContent(data)) {
-      setData(() => sampleResume);
-      return;
-    }
-    openConfirm({
-      kicker: "Load sample",
-      title: "Replace your current content?",
-      body: `Loading the sample overwrites "${active.name}". You can undo for a few seconds after.`,
-      confirmLabel: "Load sample",
-      onConfirm: () => replaceData(sampleResume, "Replaced"),
-    });
-  };
-  const reset = () => {
-    openConfirm({
-      kicker: "Reset data",
-      title: "Reset all resume data?",
-      body: `Every field in "${active.name}" returns to blank. You can undo for a few seconds after.`,
-      confirmLabel: "Reset",
-      onConfirm: () => replaceData(emptyResume, "Cleared"), // names the action the confirm named it (was: "Deleted")
-    });
-  };
-
-  // One popover at a time (F1): the triggers own mutual exclusion, so the
-  // keyboard path — Enter on a second trigger, with no pointerdown to close
-  // the first — can never stack two surfaces in the same top-right anchor.
-  const openOnly = (which) => {
-    setDeckOpen(which === "deck");
-    setSwitcherOpen(which === "switcher");
-    setAtsOpen(which === "ats");
-  };
-
-  const openConfirm = (spec) => {
-    confirmReturnFocusRef.current = document.activeElement;
-    setConfirmState(spec);
-  };
-  const cancelConfirm = () => setConfirmState(null);
-  const runConfirm = () => {
-    const spec = confirmState;
-    setConfirmState(null);
-    if (spec) spec.onConfirm();
   };
 
   const paperInfo = PAPER_SIZES[paper] || PAPER_SIZES.a4;
@@ -1469,10 +543,7 @@ export default function App() {
           onReset={reset}
           onBackup={downloadBackup}
           onRestoreFile={restoreBackup}
-          onToggle={() => {
-            collapseByUserRef.current = true;
-            setEditorOpen(false);
-          }}
+          onToggle={requestCollapse}
         />
       </section>
 
