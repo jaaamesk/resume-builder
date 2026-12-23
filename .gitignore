@@ -1,3 +1,15 @@
 node_modules/
 dist/
 *.local
+
+# User resume data — never commit this.
+# Resumes normally live only in the browser's localStorage (see README),
+# but a downloaded backup or PDF saved into this folder must stay local.
+resume-builder-backup-*.json
+resume-builder-damaged-data.json
+*.pdf
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
