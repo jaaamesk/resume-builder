@@ -293,6 +293,7 @@ export default function Preview({
   marginGrid = false,
   order = DEFAULT_SECTION_ORDER,
   onReorderSections,
+  fitToScreen = false,
 }) {
   const containerRef = useRef(null);
   const measureRef = useRef(null);
@@ -359,17 +360,17 @@ export default function Preview({
     const el = containerRef.current;
     if (!el) return;
     const update = () => {
-      // Below 640px the sheet keeps full size and the desk pans it sideways
-      // (F6): fit-to-width at ~43% renders the hero unreadable on the one
-      // surface where people proof the document.
-      const minFit = el.clientWidth < 640 ? 1 : 0.1;
+      // Below 640px the Fit toggle picks the mode: fit-to-width by default
+      // for a whole-page overview, or full size with the desk panning
+      // sideways (F6) for proofing at readable scale.
+      const minFit = el.clientWidth < 640 && !fitToScreen ? 1 : 0.1;
       setFit(Math.max(minFit, Math.min(1, (el.clientWidth - 48) / page.w)));
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [page.w]);
+  }, [page.w, fitToScreen]);
 
   // Measure the laid-out flow and recompute breaks before paint, so cards
   // never flash at the previous pagination. The ResizeObserver catches late

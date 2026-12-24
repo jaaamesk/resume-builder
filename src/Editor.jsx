@@ -41,15 +41,17 @@ export default function Editor({
     <div className="flex flex-col h-full min-h-0">
       <div className="shrink-0 flex items-center justify-between border-b border-[var(--hairline)] px-5 py-4">
         <h2 className="text-[13px] font-bold uppercase tracking-[0.22em] text-[var(--ink-soft)]">Editor</h2>
+        {/* Collapse lives in this header on desktop only. On mobile the
+            always-visible Editor chip above the sheet is the sole toggle,
+            so a second chevron here would only compete with it. */}
         <button
           type="button"
           onClick={onToggle}
           aria-label="Collapse editor"
           title="Collapse editor"
-          className="relative inline-flex items-center justify-center w-9 h-9 rounded-md text-[var(--ink-soft)] hover:bg-[var(--desk)] hover:text-[var(--ink)] cursor-pointer transition duration-200 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)]"
+          className="relative hidden editor:inline-flex items-center justify-center w-9 h-9 rounded-md text-[var(--ink-soft)] hover:bg-[var(--desk)] hover:text-[var(--ink)] cursor-pointer transition duration-200 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)]"
         >
-          <CollapseIcon direction="chevronRight" className="w-4 h-4 hidden editor:block" />
-          <CollapseIcon direction="chevronDown" className="w-4 h-4 editor:hidden" />
+          <CollapseIcon direction="chevronRight" className="w-4 h-4" />
         </button>
       </div>
 

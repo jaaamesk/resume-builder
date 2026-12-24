@@ -34,6 +34,7 @@ export function GlyphIcon({ path, className = "w-4 h-4" }) {
 }
 
 export const GLYPHS = {
+  chevronUp: "M4.5 15.75l7.5-7.5 7.5 7.5",
   chevronDown: "M19.5 8.25l-7.5 7.5-7.5-7.5",
   chevronLeft: "M15.75 19.5l-7.5-7.5 7.5-7.5",
   plus: "M12 4.5v15m7.5-7.5h-15",

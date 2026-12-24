@@ -79,6 +79,14 @@ export default function App() {
   // A freshly created resume opens its rename input inline (F15).
   const [renamingOnCreate, setRenamingOnCreate] = useState(null);
   const [marginGrid, setMarginGrid] = useState(false);
+  // Mobile preview size: fit-to-width by default, full-size (pan sideways)
+  // on opt-in. Only consulted below 640px, where the desk would otherwise
+  // floor the fit at 1.
+  const [fitToScreen, setFitToScreen] = useState(true);
+  // Mobile editor sheet height, in vh. The grab bar drags it between
+  // SHEET_MIN and SHEET_MAX; --sheet-h carries it to the panel and to the
+  // desk's bottom reservation below the 1152px breakpoint.
+  const [sheetH, setSheetH] = useState(60);
 
   const {
     confirmState,
@@ -211,6 +219,37 @@ export default function App() {
 
   const paperInfo = PAPER_SIZES[paper] || PAPER_SIZES.a4;
 
+  const SHEET_MIN = 30;
+  const SHEET_MAX = 85;
+  const clampSheetH = (h) => Math.max(SHEET_MIN, Math.min(SHEET_MAX, h));
+  const onSheetDragStart = (e) => {
+    const startY = e.clientY;
+    const startH = sheetH;
+    const onMove = (ev) => setSheetH(clampSheetH(startH + ((startY - ev.clientY) / window.innerHeight) * 100));
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+  const onSheetKey = (e) => {
+    const step = e.shiftKey ? 10 : 5;
+    const next = {
+      ArrowUp: sheetH + step,
+      ArrowDown: sheetH - step,
+      PageUp: sheetH + 10,
+      PageDown: sheetH - 10,
+      Home: SHEET_MIN,
+      End: SHEET_MAX,
+    }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setSheetH(clampSheetH(next));
+  };
+
   return (
     <div
       className="h-screen flex flex-col overflow-hidden"
@@ -219,6 +258,7 @@ export default function App() {
         "--spot": accent,
         "--spot-text": legibleAccentText(accent, CARD_STOCK),
         "--bar-h": `${barH}px`,
+        "--sheet-h": `${sheetH}vh`,
       }}
     >
       {/* @page size follows the paper selection; the static A4 rule in
@@ -435,6 +475,7 @@ export default function App() {
               marginGrid={marginGrid}
               order={sectionOrder}
               onReorderSections={reorderSections}
+              fitToScreen={fitToScreen}
             />
           </div>
         </div>
@@ -453,14 +494,14 @@ export default function App() {
         aria-controls="template-deck"
         onFocus={chromeFocusOn}
         onBlur={chromeFocusOff}
-        className={`fixed left-4 sm:left-7 top-[calc(var(--bar-h,64px)+16px)] z-30 ${chipClass} px-4 cursor-pointer transition-opacity duration-200 ${
+        className={`fixed left-4 max-[359px]:left-2 sm:left-7 top-[calc(var(--bar-h,64px)+16px)] z-30 ${chipClass} px-4 max-sm:h-9 max-sm:px-2.5 max-sm:text-[10px] cursor-pointer transition-opacity duration-200 ${
           deckOpen ? "text-[var(--ink)] opacity-100" : chromeHidden ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
-        Templates · <span className="font-bold text-[var(--spot-text)]">{TEMPLATES.length}</span>
+        Templates<span className="hidden sm:inline"> · <span className="font-bold text-[var(--spot-text)]">{TEMPLATES.length}</span></span>
         <GlyphIcon
           path={GLYPHS.chevronDown}
-          className={`w-3.5 h-3.5 transition-transform duration-200 ${deckOpen ? "rotate-180" : ""}`}
+          className={`max-[359px]:hidden w-3.5 h-3.5 transition-transform duration-200 ${deckOpen ? "rotate-180" : ""}`}
         />
       </button>
       {deckOpen && (
@@ -517,18 +558,63 @@ export default function App() {
         </>
       )}
 
+      {/* Mobile preview size, centered in the top float row between the
+          Templates chip (left) and the Editor chip (right), all three 36px
+          tall below 640px. It stays visible instead of joining the scroll
+          auto-hide — it is a persistent mode, not a popover trigger. The
+          open deck popover (z-50) starts below this row, so nothing
+          overlaps. sm:hidden: at ≥640px the desk already fits the page to
+          width. */}
+      <div
+        role="group"
+        aria-label="Preview size"
+        className="sm:hidden fixed left-1/2 -translate-x-1/2 top-[calc(var(--bar-h,64px)+16px)] z-30 inline-flex items-center gap-1 h-9 rounded-md border border-[var(--hairline)] bg-[var(--card)] p-1 shadow-[var(--shadow-chip)] print:hidden"
+      >
+        {[
+          { label: "Fit", active: fitToScreen, onClick: () => setFitToScreen(true) },
+          { label: "100%", active: !fitToScreen, onClick: () => setFitToScreen(false) },
+        ].map((seg) => (
+          <button
+            key={seg.label}
+            type="button"
+            aria-pressed={seg.active}
+            onClick={seg.onClick}
+            className={`h-7 rounded px-2 text-[10px] font-semibold uppercase tracking-[0.18em] cursor-pointer transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--spot)] ${
+              seg.active ? "bg-[var(--ink)] text-[var(--card)]" : "text-[var(--ink-soft)] hover:text-[var(--ink)]"
+            }`}
+          >
+            {seg.label}
+          </button>
+        ))}
+      </div>
+
       {/* Editor panel: floating card on ≥1152px; below that a bottom sheet at
-          ~60% of the viewport so the page stays visible and scrollable above
-          it (F12). Card stock, hairline, and the panel shadow carry over; the
-          top corners round and a grab bar marks the sheet edge, with the
-          editor's own header row (and its collapse chip) as the close affordance. */}
+          --sheet-h (60vh by default, dragged via the grab bar) so the page
+          stays visible and scrollable above it (F12). Card stock, hairline,
+          and the panel shadow carry over; the top corners round and the
+          grab bar marks the sheet edge, with the editor's own header row
+          (and its collapse chip) as the close affordance. */}
       <section
         aria-label="Editor panel"
         data-closed={editorOpen ? "false" : "true"}
-        className="editor-panel fixed z-40 flex flex-col bg-[var(--card)] border border-[var(--hairline)] border-b-0 shadow-[var(--shadow-panel)] inset-x-0 bottom-0 h-[60vh] rounded-t-[10px] editor:inset-x-auto editor:right-6 editor:top-[calc(var(--bar-h,64px)+24px)] editor:bottom-6 editor:h-auto editor:w-[356px] editor:rounded-[10px] editor:border-b overflow-hidden print:hidden"
+        className="editor-panel fixed z-40 flex flex-col bg-[var(--card)] border border-[var(--hairline)] border-b-0 shadow-[var(--shadow-panel)] inset-x-0 bottom-0 h-[var(--sheet-h,60vh)] rounded-t-[10px] editor:inset-x-auto editor:right-6 editor:top-[calc(var(--bar-h,64px)+24px)] editor:bottom-6 editor:h-auto editor:w-[356px] editor:rounded-[10px] editor:border-b overflow-hidden print:hidden"
       >
-        <div aria-hidden="true" className="editor:hidden shrink-0 flex justify-center pt-2">
-          <span className="h-1 w-10 rounded-full bg-[var(--hairline)]" />
+        {/* Grab bar: drag (or arrow keys) to resize the sheet. A slider so
+            the height is operable without a pointer; touch-none keeps a
+            touch drag from scrolling the desk underneath. */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Editor height"
+          aria-valuemin={SHEET_MIN}
+          aria-valuemax={SHEET_MAX}
+          aria-valuenow={Math.round(sheetH)}
+          aria-valuetext={`${Math.round(sheetH)}% of the screen height`}
+          onPointerDown={onSheetDragStart}
+          onKeyDown={onSheetKey}
+          className="editor:hidden shrink-0 flex justify-center py-2.5 cursor-ns-resize touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--spot)]"
+        >
+          <span aria-hidden="true" className="h-1 w-10 rounded-full bg-[var(--hairline)]" />
         </div>
         <Editor
           resume={data}
@@ -557,31 +643,34 @@ export default function App() {
         />
       </section>
 
-      {/* Reopen affordances while the editor is collapsed; collapse hands
+      {/* Desktop reopen chip while the editor is collapsed; collapse hands
           focus to the chip that replaces the panel. */}
       {!editorOpen && (
-        <>
-          <button
-            type="button"
-            ref={editorReopenRef}
-            onClick={() => setEditorOpen(true)}
-            className={`max-editor:hidden fixed right-6 top-[calc(var(--bar-h,64px)+24px)] z-30 ${chipClass} px-4 cursor-pointer`}
-          >
-            Editor
-            <GlyphIcon path={GLYPHS.chevronLeft} className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            ref={editorReopenMobileRef}
-            onClick={() => setEditorOpen(true)}
-            aria-expanded={false}
-            className={`editor:hidden fixed top-[calc(var(--bar-h,64px)+16px)] right-4 sm:right-7 z-30 ${chipClass} px-4 cursor-pointer`}
-          >
-            Editor
-            <GlyphIcon path={GLYPHS.chevronDown} className="w-3.5 h-3.5 -rotate-90" />
-          </button>
-        </>
+        <button
+          type="button"
+          ref={editorReopenRef}
+          onClick={() => setEditorOpen(true)}
+          className={`max-editor:hidden fixed right-6 top-[calc(var(--bar-h,64px)+24px)] z-30 ${chipClass} px-4 cursor-pointer`}
+        >
+          Editor
+          <GlyphIcon path={GLYPHS.chevronLeft} className="w-3.5 h-3.5" />
+        </button>
       )}
+
+      {/* Mobile Editor toggle: always visible below the editor breakpoint
+          and the sheet's only open/close control (the sheet header carries
+          no chevron on mobile). Chevron up while closed — tap to raise the
+          sheet; chevron down while open — tap to drop it. */}
+      <button
+        type="button"
+        ref={editorReopenMobileRef}
+        onClick={() => setEditorOpen(!editorOpen)}
+        aria-expanded={editorOpen}
+        className={`editor:hidden fixed top-[calc(var(--bar-h,64px)+16px)] right-4 max-[359px]:right-2 sm:right-7 z-30 ${chipClass} px-4 max-sm:h-9 max-sm:px-2.5 max-sm:text-[10px] cursor-pointer`}
+      >
+        Editor
+        <GlyphIcon path={editorOpen ? GLYPHS.chevronDown : GLYPHS.chevronUp} className="w-3.5 h-3.5" />
+      </button>
 
       {/* In-world confirm for the destructive paths: the popover shell spec
           with a danger action. Non-modal like every surface here — no

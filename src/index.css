@@ -181,22 +181,16 @@ body {
   }
 }
 
-/* While the floating panel is open at ≥1152px, reserve room for it so the
-   page stays centered in the visible desk. */
-.desk-content {
-  transition: padding-right 200ms ease;
-}
-@media (min-width: 1152px) {
-  [data-editor-open="true"] .desk-content {
-    padding-right: 392px;
-  }
-}
+/* The floating panel at ≥1152px is a pure overlay: the desk keeps no
+   reservation for it, so the page stays centered in the desk whether the
+   panel is open or closed. */
 /* While the mobile bottom sheet is open, keep room below the desk content so
-   the whole page can scroll into the visible band above the sheet. Screen
-   only: the print flow must never inherit this padding. */
+   the whole page can scroll into the visible band above the sheet; the
+   reservation follows the dragged --sheet-h. Screen only: the print flow
+   must never inherit this padding. */
 @media screen and (max-width: 1151.98px) {
   [data-editor-open="true"] .desk-content {
-    padding-bottom: calc(60vh + 1rem);
+    padding-bottom: calc(var(--sheet-h, 60vh) + 1rem);
   }
 }
 
